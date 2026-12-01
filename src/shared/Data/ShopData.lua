@@ -42,6 +42,19 @@ ShopData.Prices = {
 	IronSword = { buyPrice = 400 },
 	SteelSword = { buyPrice = 800 },
 
+	-- Mob drops (sellPrice set: not buy / 10)
+	Steak = { buyPrice = 600, sellPrice = 30 },
+	CowSkin = { buyPrice = 800, sellPrice = 40 },
+	Wool = { buyPrice = 500, sellPrice = 25 },
+	SheepMeat = { buyPrice = 500, sellPrice = 25 },
+	Feather = { buyPrice = 300, sellPrice = 15 },
+	RawChicken = { buyPrice = 400, sellPrice = 20 },
+
+	-- Food (cooked in the Furnace, worth twice the raw meat)
+	CookedSteak = { buyPrice = 1200, sellPrice = 60 },
+	CookedMutton = { buyPrice = 1000, sellPrice = 50 },
+	CookedChicken = { buyPrice = 800, sellPrice = 40 },
+
 	-- Blueprints
 	WorkbenchBlueprint = { buyPrice = 200 },
 	FurnaceBlueprint = { buyPrice = 400 },
@@ -61,10 +74,11 @@ function ShopData.GetBuyPrice(itemName: string): number?
 	return nil
 end
 
+-- sellPrice when the entry sets one, else a tenth of the buy price
 function ShopData.GetSellPrice(itemName: string): number?
 	local entry = ShopData.Prices[itemName]
 	if entry then
-		return math.max(1, math.floor(entry.buyPrice / 10))
+		return entry.sellPrice or math.max(1, math.floor(entry.buyPrice / 10))
 	end
 	return nil
 end

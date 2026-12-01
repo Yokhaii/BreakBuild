@@ -55,7 +55,7 @@ SHARED:
                                           all loaded by init.lua, keyed by file name
   src/shared/Config/MobConfig.lua         tags, attributes, think rate, movement, navigation
   src/shared/Config/MobSpawnConfig.lua    natural spawn tuning
-  src/shared/AnimationDataFolder/Mobs/    <Mob>_Idle / _Walk / _Run animation data
+  src/shared/AnimationDataFolder/Mobs/    <Mob>_Idle / _Walk / _Run / _Death animation data
 
 ASSETS (place file only, NOT synced by Rojo, save the place):
   ReplicatedStorage.Assets.Mobs.<Mob>
@@ -102,7 +102,8 @@ ASSETS (place file only, NOT synced by Rojo, save the place):
     maxHealth = 10,
     walkSpeed = 3.5, runSpeed = 9.5,   -- tuned to the animation strides
     jumpHeight = 4.5,            -- highest ledge it steps up onto (higher = a wall)
-    animations = { Idle = "Cow_Idle", Walk = "Cow_Walk", Run = "Cow_Run" },
+    animations = { Idle = "Cow_Idle", Walk = "Cow_Walk", Run = "Cow_Run", Death = "Cow_Death" },
+    drops = { { itemName = "Steak", quantity = { 1, 2 } }, { itemName = "CowSkin", quantity = 1 } },
     defaultBehavior = "Patrolling",
     patrol = { radius = 120, waitTime = { 4, 10 } },   -- targets random inside the radius
     flee = { distance = 30, duration = 6 },
@@ -181,8 +182,11 @@ DECISIONS (BaseMob, override in subclasses):
   OnDamaged(source)  default: Passive -> Fleeing from source, Hostile -> Aggressive
   Attack(target)     called by Aggressive in range (no-op for now)
   TakeDamage(amount, source) -> Health attribute, Damaged signal, Die at 0
-  Die -> Died signal -> MobService despawns (fighting system: drops go here)
+  ApplyKnockback(fromPosition) -> MobMover:Knockback (push away + upward pop)
+  Die -> Dead attribute + Died signal -> MobService despawns the body after
+    CombatConfig.DeathDespawnDelay; CombatService gives the drops to the killer
   MobService:GetMobFromInstance(part) finds the mob of a hit part.
+  Fighting (swords, aim, health bar, Death animation, drops): combat-system-instructions.md
 
 ================================================================================
 6. NATURAL SPAWNING (MobSpawnService, MobSpawnConfig)
@@ -209,7 +213,9 @@ DECISIONS (BaseMob, override in subclasses):
   StopAnim on the model). Mob animations are ALWAYS played through the Animation
   package, never with a raw Animator / AnimationTrack.
   Animation data: Shared.AnimationDataFolder.Mobs.<Mob>_<Anim> (Priority Idle for
-  Idle, Movement for Walk/Run, Loop, FadeTime 0.2).
+  Idle, Movement for Walk/Run, Loop, FadeTime 0.2; Death: Action, not looped).
+  Client BaseMob also shows the combat visuals (aim/hit highlight, health bar, death):
+  see combat-system-instructions.md.
 
   NEW / CHANGED ANIMATIONS:
     1. Edit ANIMATIONS in 3DModel/mob_animations.py, run it
@@ -226,7 +232,8 @@ DECISIONS (BaseMob, override in subclasses):
     - Enable frozen / Freeze all
     - Flee from me / Come to me (GoToPos, run) / Chase me (Aggressive), mobs
       within 120 studs
-    - Hit nearest: 1 damage to the closest mob (tests OnDamaged / death)
+    - Hit nearest: 1 damage + knockback to the closest living mob (tests OnDamaged /
+      death; counts as a kill by you, so it gives the drops)
     - Despawn dev / Despawn all, Natural spawning ON / OFF
   Server checks every call: RunService:IsStudio() or InventoryService:IsDevPlayer.
   Counts: MobService.DevStateChanged -> Synchronization/DevMob -> DevMobReducer.

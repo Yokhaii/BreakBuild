@@ -8,6 +8,8 @@ local Blueprints = require(script.Blueprints)
 local Structures = require(script.Structures)
 local Seeds = require(script.Seeds)
 local Crops = require(script.Crops)
+local MobDrops = require(script.MobDrops)
+local Food = require(script.Food)
 
 local ItemData = {}
 
@@ -46,6 +48,16 @@ end
 
 -- Add all crops
 for itemName, itemConfig in pairs(Crops) do
+	ItemData.Items[itemName] = itemConfig
+end
+
+-- Add all mob drops
+for itemName, itemConfig in pairs(MobDrops) do
+	ItemData.Items[itemName] = itemConfig
+end
+
+-- Add all food
+for itemName, itemConfig in pairs(Food) do
 	ItemData.Items[itemName] = itemConfig
 end
 

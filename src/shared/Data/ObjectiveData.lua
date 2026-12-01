@@ -91,7 +91,7 @@ ObjectiveData.Main = {
 		rewards = { Dollars = 25 },
 		tutorial = true,
 		recipeId = "WoodenPickaxe", -- Station recipe (Workbench)
-		ingredientRecipeId = "SprucePlank", -- Inventory recipe used to craft the ingredients
+		ingredientRecipeIds = { "SprucePlank", "Stick" }, -- Inventory recipes used to craft the ingredients (base first)
 	},
 	{
 		id = "CollectStone",

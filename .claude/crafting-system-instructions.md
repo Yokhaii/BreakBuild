@@ -82,15 +82,17 @@ RECIPE LOOKUP:
 ================================================================================
 
 WORKBENCH (stationType = "Workbench"):
-  Wooden tier (3s):  3 SprucePlank → 1 WoodenPickaxe/Axe/Shovel/Sword
-  Stone tier (10s):  3 StoneShard + 2 SprucePlank → 1 StonePickaxe/Axe/Shovel/Sword
-  Iron tier (5s):    3 IronIngot + 2 SprucePlank → 1 IronPickaxe/Axe/Shovel/Sword
+  Wooden tier (3s):  3 SprucePlank + 2 Stick → 1 WoodenPickaxe/Axe/Shovel/Sword
+  Stone tier (10s):  3 StoneShard + 2 Stick → 1 StonePickaxe/Axe/Shovel/Sword
+  Iron tier (5s):    3 IronIngot + 2 Stick → 1 IronPickaxe/Axe/Shovel/Sword
 
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot
   Sand (4s):         1 Dirt → 1 Sand
   SteelIngot (15s):  2 IronIngot + Tier 2 fuel → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel → 1 GoldIngot
+  Cooking (6s, Tier 1 fuel x1): Steak → CookedSteak | SheepMeat → CookedMutton |
+                     RawChicken → CookedChicken
 
 STONECUTTER (stationType = "StoneCutter"):
   HalfStone (3s):    1 Stone → 4 HalfStone
@@ -98,6 +100,9 @@ STONECUTTER (stationType = "StoneCutter"):
 
 LOGCUTTER (stationType = "LogCutter"):
   SprucePlank (2s):  1 Log → 4 SprucePlank
+
+INVENTORY (stationType = "Inventory", crafted from the backpack):
+  Stick (2s):        2 SprucePlank → 1 Stick (every tool needs 2)
 
 ================================================================================
 5. SESSION MANAGEMENT

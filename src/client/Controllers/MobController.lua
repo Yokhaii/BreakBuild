@@ -85,6 +85,11 @@ end
 
 --|| Public Functions ||--
 
+-- Client mob class of a mob model (nil while not streamed in)
+function MobController:GetMob(model: Model)
+	return mobObjects[model]
+end
+
 function MobController:IsDevPlayer(): boolean
 	return isDevPlayer
 end

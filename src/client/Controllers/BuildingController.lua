@@ -518,14 +518,73 @@ local function applyStructureHighlight(highlight: Highlight, target: Instance)
 	highlight.Adornee = adornee or target
 end
 
+-- Whether the equipped item is one this ghost blueprint still needs (definition.items, e.g. Feathers)
+local function canDepositInto(target: Instance?): boolean
+	local blueprintId = target and target:FindFirstChild("BlueprintId")
+	local blueprint = blueprintId and BlueprintPlacementController
+		and BlueprintPlacementController:GetActiveBlueprint(blueprintId.Value)
+	if not blueprint then
+		return false
+	end
+
+	local inventory = Store:getState().InventoryReducer
+	local slot = inventory.EquippedSlot
+	local item = slot and slot > 0 and inventory.Hotbar[slot]
+	return item ~= nil and item ~= false and blueprint:GetMissingItemCount(item.itemName) > 0
+end
+
+-- Ghost blueprint model whose slot a placed block fills. Once its blocks are built they cover
+-- the ghost, so aiming at one of them (outside building mode) targets the ghost
+local function getBlueprintModelFilledBy(block: Instance): Model?
+	local blockPart = if block:IsA("Model") then block.PrimaryPart else block
+	if not blockPart or not blockPart:IsA("BasePart") or not BlueprintPlacementController then
+		return nil
+	end
+
+	for _, blueprint in pairs(BlueprintPlacementController:GetActiveBlueprints()) do
+		local model = blueprint.Model
+		if blueprint.CompletedAt == 0 and model and model.Parent and model.PrimaryPart then
+			local rawOffset = blockPart.Position - model.PrimaryPart.Position
+			local offset = Vector3.new(math.round(rawOffset.X), math.round(rawOffset.Y), math.round(rawOffset.Z))
+			if blueprint:GetRequiredBlockAt(offset) then
+				return model
+			end
+		end
+	end
+	return nil
+end
+
+-- Put the equipped item in a ghost blueprint (BlueprintService:DepositItem)
+local function depositIntoBlueprint(target: Instance)
+	local bpId = target:FindFirstChild("BlueprintId")
+	if not bpId then return end
+
+	BlueprintService:DepositItem(bpId.Value)
+		:andThen(function(success, errorMsg)
+			if not success and errorMsg and TextNotificationController then
+				TextNotificationController:Show(errorMsg, Color3.fromRGB(255, 80, 80))
+			end
+		end)
+		:catch(function(err)
+			warn("Error depositing item in blueprint:", err)
+		end)
+end
+
 -- Update blueprint preview highlight (for Build mode, not removal mode)
 -- Reuses detectRemovableUnderCursor but only shows highlight for blueprints and structures (no red fill)
 local function updateBlueprintPreviewMode()
 	-- Use same detection as removal mode
 	local target, targetType = detectRemovableUnderCursor()
 
+	if targetType == "block" and not buildingMode then
+		local ghost = getBlueprintModelFilledBy(target)
+		if ghost then
+			target, targetType = ghost, "blueprint"
+		end
+	end
+
 	if targetType ~= "structure" and targetType ~= "blueprints_table" then
-		if not (buildingMode and targetType == "blueprint") then
+		if not (targetType == "blueprint" and (buildingMode or canDepositInto(target))) then
 			target = nil
 			targetType = nil
 		end
@@ -548,7 +607,8 @@ local function updateBlueprintPreviewMode()
 		return
 	end
 
-	if targetType == "blueprint" then
+	-- Building mode: the ghost keeps its own per-slot highlights
+	if targetType == "blueprint" and buildingMode then
 		return
 	end
 
@@ -1136,6 +1196,12 @@ local function onMouseClick()
 		return
 	end
 
+	-- Handle click on a ghost blueprint while holding an item it needs
+	if hoveredPreviewBlueprint and hoveredPreviewType == "blueprint" and not buildingMode then
+		depositIntoBlueprint(hoveredPreviewBlueprint)
+		return
+	end
+
 	-- Handle click on ghost blueprint (auto-fill)
 	if hoveredPreviewBlueprint and hoveredPreviewType == "blueprint" and buildingMode and currentBlockItem then
 		local bpId = hoveredPreviewBlueprint:FindFirstChild("BlueprintId")
@@ -1279,6 +1345,11 @@ local function onInputBegan(input, gameProcessed)
 						blueprint:_OnInteract(player, Vector2.new(screenX, screenY))
 					end
 				end
+			elseif targetType == "blueprint" or targetType == "block" then
+				local ghost = if targetType == "block" then getBlueprintModelFilledBy(target) else target
+				if ghost and canDepositInto(ghost) then
+					depositIntoBlueprint(ghost)
+				end
 			end
 		end
 
@@ -1357,6 +1428,14 @@ function BuildingController:GetRemovalTarget(): Model?
 		return nil
 	end
 	return hoveredStructure or hoveredBlueprint or hoveredBlock
+end
+
+-- Ghost blueprint under the cursor that the equipped item can be put in (definition.items)
+function BuildingController:GetDepositTarget(): Model?
+	if hoveredPreviewType ~= "blueprint" or buildingMode then
+		return nil
+	end
+	return hoveredPreviewBlueprint
 end
 
 -- Owned completed structure under the cursor (outside removal mode)

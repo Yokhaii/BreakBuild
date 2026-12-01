@@ -20,6 +20,7 @@ local InventoryService
 local BuildingService
 local BreakingService
 local ZoneService
+local DroppedItemService
 
 local BlueprintService = Knit.CreateService({
 	Name = "BlueprintService",
@@ -28,6 +29,7 @@ local BlueprintService = Knit.CreateService({
 		BlueprintRemoved = Knit.CreateSignal(), -- (blueprintId)
 		BlueprintBlockFilled = Knit.CreateSignal(), -- (blueprintId, offset, blockType, isCorrect)
 		BlueprintBlockRemoved = Knit.CreateSignal(), -- (blueprintId, offset)
+		BlueprintItemDeposited = Knit.CreateSignal(), -- (blueprintId, itemName, depositedTotal)
 		BlueprintCompleted = Knit.CreateSignal(), -- (blueprintId)
 		StructurePlaced = Knit.CreateSignal(), -- (structureData) - when completed structure is placed from inventory
 		CraftingProgressUpdated = Knit.CreateSignal(), -- (blueprintId, progress 0..1)
@@ -372,6 +374,7 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType)
 		ownerId = player.UserId,
 		completedAt = 0,
 		filledBlocks = {},
+		depositedItems = {},
 	}
 
 	-- Save to player data
@@ -481,6 +484,56 @@ function BlueprintService:OnBlockPlacedInBlueprint(player, blueprintId, offset, 
 	return success, isCorrect
 end
 
+-- Put one of the equipped item in a ghost blueprint that needs it (definition.items, e.g. Feathers):
+-- one click = one item
+function BlueprintService:DepositItem(player, blueprintId)
+	local blueprint = self:GetBlueprint(player, blueprintId)
+	if not blueprint then return false, "Blueprint not found" end
+
+	if blueprint.CompletedAt > 0 or blueprint.IsStructureComplete then
+		return false, "Blueprint already completed"
+	end
+
+	local inventory = InventoryService:GetInventory(player)
+	local equippedItem = inventory and inventory.EquippedSlot and inventory.Hotbar[inventory.EquippedSlot]
+	if not equippedItem then
+		return false, "No item equipped"
+	end
+
+	local itemName = equippedItem.itemName
+	local itemConfig = ItemData.GetItem(itemName)
+	local displayName = itemConfig and itemConfig.displayName or itemName
+	if blueprint:GetMissingItemCount(itemName) == 0 then
+		return false, "This blueprint doesn't need more " .. displayName
+	end
+
+	if not InventoryService:RemoveItem(player, equippedItem.id, 1) then
+		return false, "Failed to consume item"
+	end
+
+	blueprint:DepositItem(itemName, 1)
+
+	-- Update persisted data
+	local blueprintData = getBlueprintData(player)
+	if blueprintData then
+		for _, bpData in ipairs(blueprintData.PlacedBlueprints) do
+			if bpData.id == blueprintId then
+				bpData.depositedItems = blueprint.DepositedItems
+				if blueprint.CompletedAt > 0 then
+					bpData.completedAt = blueprint.CompletedAt
+				end
+				break
+			end
+		end
+	end
+
+	-- Notify client
+	self.Client.BlueprintItemDeposited:Fire(player, blueprintId, itemName, blueprint.DepositedItems[itemName])
+	self.BlueprintChanged:Fire(player, blueprintId)
+
+	return true, 1
+end
+
 -- Called when a block is removed from inside a blueprint
 function BlueprintService:OnBlockRemovedFromBlueprint(player, blueprintId, offset)
 	local blueprints = playerBlueprints[player]
@@ -570,6 +623,13 @@ function BlueprintService:RemoveUncompletedBlueprint(player, blueprintId)
 				-- Remove the block and return it to inventory
 				BuildingService:RemoveBlock(player, blockData.blockId)
 			end
+		end
+	end
+
+	-- Return the items put in the blueprint (definition.items), tossed in front of the player if full
+	for itemName, quantity in pairs(blueprint.DepositedItems) do
+		if quantity > 0 and not InventoryService:AddItem(player, itemName, quantity) then
+			DroppedItemService:DropItem(player, itemName, quantity)
 		end
 	end
 
@@ -965,6 +1025,10 @@ function BlueprintService.Client:AutoFillBlueprintSlot(player, blueprintId, item
 	return self.Server:AutoFillBlueprintSlot(player, blueprintId, itemName)
 end
 
+function BlueprintService.Client:DepositItem(player, blueprintId)
+	return self.Server:DepositItem(player, blueprintId)
+end
+
 function BlueprintService.Client:GetPlayerBlueprints(player)
 	local blueprints = self.Server:GetPlayerBlueprints(player)
 	local serialized = {}
@@ -1033,6 +1097,7 @@ function BlueprintService:KnitStart()
 	BuildingService = Knit.GetService("BuildingService")
 	BreakingService = Knit.GetService("BreakingService")
 	ZoneService = Knit.GetService("ZoneService")
+	DroppedItemService = Knit.GetService("DroppedItemService")
 
 	-- Load blueprints when players join
 	local function onPlayerAdded(player)

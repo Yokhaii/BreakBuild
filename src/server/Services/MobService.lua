@@ -18,6 +18,7 @@ local Signal = require(ReplicatedStorage.Packages.Signal)
 
 local MobData = require(ReplicatedStorage.Shared.Data.MobData)
 local MobConfig = require(ReplicatedStorage.Shared.Config.MobConfig)
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local SpawnUtils = require(script.Parent.Parent.Modules.SpawnUtils)
 
 local MobClasses = script.Parent.Parent.Classes.Mobs
@@ -131,7 +132,10 @@ function MobService:Spawn(mobType: string, cframe: CFrame, options)
 	mobs[id] = mob
 
 	mob.Died:Connect(function()
-		self:Despawn(mob, "Died")
+		-- The body stays while the client plays the Death animation
+		task.delay(CombatConfig.DeathDespawnDelay, function()
+			self:Despawn(mob, "Died")
+		end)
 	end)
 	mob.EnabledChanged:Connect(markDevStateDirty)
 	model.Destroying:Connect(function()
@@ -177,7 +181,7 @@ function MobService:GetMobs()
 	return mobs
 end
 
--- Mobs whose model is `model` or contains `instance` (hit detection for the fighting system)
+-- Mob whose model is `model` or contains `instance` (hit detection for the fighting system)
 function MobService:GetMobFromInstance(instance: Instance)
 	local model = instance:FindFirstAncestorWhichIsA("Model")
 	while model and model.Parent ~= mobsFolder do
@@ -193,8 +197,9 @@ local thinkInterval = 1 / MobConfig.ThinkRate
 
 local function onHeartbeat(dt: number)
 	for _, mob in pairs(mobs) do
+		-- Dead bodies still step: the killing knockback plays out, then they stand still
+		mob:Step(dt)
 		if not mob.IsDead then
-			mob:Step(dt)
 			mob.ThinkTimer -= dt
 			if mob.ThinkTimer <= 0 then
 				mob.ThinkTimer += thinkInterval
@@ -317,7 +322,7 @@ function MobService.Client:DevChaseMe(player: Player)
 	end
 end
 
--- Deal 1 damage to the closest mob (tests the hurt reaction before swords exist)
+-- Deal 1 damage (+ knockback) to the closest living mob (tests the hurt reaction without a sword)
 function MobService.Client:DevHitNearest(player: Player)
 	if not isDev(player) then return end
 	local root = getCharacterRoot(player)
@@ -325,11 +330,12 @@ function MobService.Client:DevHitNearest(player: Player)
 	local nearest, nearestDistance = nil, DEV_HIT_RANGE
 	for _, mob in pairs(mobs) do
 		local distance = (mob:GetPosition() - root.Position).Magnitude
-		if distance < nearestDistance then
+		if not mob.IsDead and distance < nearestDistance then
 			nearest, nearestDistance = mob, distance
 		end
 	end
 	if nearest then
+		nearest:ApplyKnockback(root.Position)
 		nearest:TakeDamage(1, player)
 	end
 end

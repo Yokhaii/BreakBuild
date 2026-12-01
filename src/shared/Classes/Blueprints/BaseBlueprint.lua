@@ -18,6 +18,7 @@ export type BlueprintData = {
 	ownerId: number,
 	completedAt: number,
 	filledBlocks: { [string]: { blockType: string, blockId: string } },
+	depositedItems: { [string]: number }?,
 }
 
 function BaseBlueprint.new(data: BlueprintData)
@@ -30,6 +31,7 @@ function BaseBlueprint.new(data: BlueprintData)
 	self.OwnerId = data.ownerId
 	self.CompletedAt = data.completedAt or 0
 	self.FilledBlocks = data.filledBlocks or {}
+	self.DepositedItems = data.depositedItems or {} -- [itemName] = quantity put in (definition.items)
 
 	-- Get definition
 	self.Definition = BlueprintDefinitions.GetDefinition(data.blueprintType)
@@ -57,7 +59,26 @@ function BaseBlueprint:IsComplete(): boolean
 		end
 	end
 
+	for _, itemReq in ipairs(self.Definition.items or {}) do
+		if (self.DepositedItems[itemReq.itemName] or 0) < itemReq.quantity then
+			return false -- Missing items
+		end
+	end
+
 	return true
+end
+
+-- How many more of an item (definition.items) the blueprint needs (0 if none or not required)
+function BaseBlueprint:GetMissingItemCount(itemName: string): number
+	if not self.Definition then return 0 end
+
+	for _, itemReq in ipairs(self.Definition.items or {}) do
+		if itemReq.itemName == itemName then
+			return math.max(itemReq.quantity - (self.DepositedItems[itemName] or 0), 0)
+		end
+	end
+
+	return 0
 end
 
 -- Get the required block type at a specific offset
@@ -358,6 +379,7 @@ function BaseBlueprint:Serialize(): BlueprintData
 		ownerId = self.OwnerId,
 		completedAt = self.CompletedAt,
 		filledBlocks = self.FilledBlocks,
+		depositedItems = self.DepositedItems,
 	}
 end
 

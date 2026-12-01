@@ -380,9 +380,9 @@ local function collectStep(state, hint: string, materialType: string)
 	return worldStep(state, hint, findClosestBreakable(materialType))
 end
 
--- Guide the player through crafting an Inventory recipe from the backpack, using ALL their inputs at once:
--- open backpack -> click the recipe until every input is in the pool -> click CRAFT
-local function inventoryCraftStep(state, recipe)
+-- Guide the player through crafting an Inventory recipe from the backpack, using ALL their inputs at once
+-- (or only `maxCrafts` sets of them): open backpack -> click the recipe until every set is in the pool -> click CRAFT
+local function inventoryCraftStep(state, recipe, maxCrafts: number?)
 	local inventoryState = state.InventoryReducer
 	local input = recipe.inputs[1]
 	local pool = state.CraftingPoolReducer.Pool or {}
@@ -411,15 +411,18 @@ local function inventoryCraftStep(state, recipe)
 		return spotlight(Hints.CloseBackpack, INVENTORY_BUTTON)
 	end
 
-	-- Craft once every full set of inputs is in the pool
+	local totalCrafts = math.floor((inputOwned + poolInput) / input.quantity)
+	if maxCrafts then
+		totalCrafts = math.min(totalCrafts, maxCrafts)
+	end
+	local pooledCrafts = poolHasOtherItems and 0 or math.floor(poolInput / input.quantity)
+
+	-- Craft once every set of inputs is in the pool
 	local craftButtonId = "InventoryCraftButton_" .. recipe.id
-	local allInputsPooled = inputOwned < input.quantity
-	if poolInput >= input.quantity and allInputsPooled and not poolHasOtherItems and TutorialTargets.Get(craftButtonId) then
+	if pooledCrafts > 0 and pooledCrafts >= totalCrafts and TutorialTargets.Get(craftButtonId) then
 		return spotlight(Hints.ClickCraft, craftButtonId)
 	end
 
-	local totalCrafts = math.floor((inputOwned + poolInput) / input.quantity)
-	local pooledCrafts = poolHasOtherItems and 0 or math.floor(poolInput / input.quantity)
 	local hint = string.format(Hints.SelectRecipeCount, recipe.displayName, pooledCrafts, totalCrafts)
 	return spotlight(hint, "InventoryRecipe_" .. recipe.id)
 end
@@ -481,11 +484,41 @@ function taskResolvers.BuildWorkbench(task, state)
 	return worldStep(state, string.format(Hints.FillBlueprint, blockName), findPlacedBlueprint(task.blueprintType, false))
 end
 
+-- Inventory crafts still needed for a station recipe's inputs. `ingredientRecipeIds` is ordered base first
+-- (SprucePlank, then Stick made from planks), so it is walked backwards to add the planks the sticks need
+local function getIngredientCrafts(state, recipe, ingredientRecipeIds)
+	local function available(itemName)
+		return countItem(state.InventoryReducer, itemName) + countPoolItem(state, itemName)
+	end
+
+	local required = {}
+	for _, input in ipairs(recipe.inputs) do
+		required[input.itemName] = input.quantity
+	end
+
+	local crafts = {}
+	for i = #ingredientRecipeIds, 1, -1 do
+		local ingredientRecipe = Recipes.GetRecipe(ingredientRecipeIds[i])
+		local output = ingredientRecipe.outputs[1]
+		local missing = (required[output.itemName] or 0) - available(output.itemName)
+		crafts[i] = missing > 0 and math.ceil(missing / output.quantity) or 0
+		for _, input in ipairs(ingredientRecipe.inputs) do
+			required[input.itemName] = (required[input.itemName] or 0) + crafts[i] * input.quantity
+		end
+	end
+	return crafts
+end
+
 function taskResolvers.CraftPickaxe(task, state)
 	local inventoryState = state.InventoryReducer
 	local recipe = Recipes.GetRecipe(task.recipeId)
-	local input = recipe.inputs[1]
-	local inputAvailable = countItem(inventoryState, input.itemName) + countPoolItem(state, input.itemName)
+
+	local hasAllInputs = true
+	for _, input in ipairs(recipe.inputs) do
+		if countItem(inventoryState, input.itemName) + countPoolItem(state, input.itemName) < input.quantity then
+			hasAllInputs = false
+		end
+	end
 
 	local isStationOpen = inventoryState.BackpackOpen and state.UIReducer.CurrentFrame == recipe.stationType
 	if isStationOpen then
@@ -497,15 +530,20 @@ function taskResolvers.CraftPickaxe(task, state)
 		if TutorialTargets.Get(craftButtonId) then
 			return spotlight(Hints.ClickCraft, craftButtonId)
 		end
-		if inputAvailable >= input.quantity then
+		if hasAllInputs then
 			return spotlight(string.format(Hints.SelectRecipe, recipe.displayName), recipe.stationType .. "Recipe_" .. recipe.id)
 		end
 		-- Not enough ingredients: close the station to craft them from the backpack
 		return spotlight(Hints.CloseBackpack, INVENTORY_BUTTON)
 	end
 
-	if inputAvailable < input.quantity then
-		return inventoryCraftStep(state, Recipes.GetRecipe(task.ingredientRecipeId))
+	if not hasAllInputs then
+		local crafts = getIngredientCrafts(state, recipe, task.ingredientRecipeIds)
+		for i, recipeId in ipairs(task.ingredientRecipeIds) do
+			if crafts[i] > 0 then
+				return inventoryCraftStep(state, Recipes.GetRecipe(recipeId), crafts[i])
+			end
+		end
 	end
 
 	return worldStep(state, string.format(Hints.OpenStation, recipe.stationType), findPlacedBlueprint(recipe.stationType, true))

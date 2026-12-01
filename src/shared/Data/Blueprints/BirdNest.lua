@@ -28,6 +28,12 @@ local BirdNest = {
 		{ offset = Vector3.new(3, 13, 1), blockType = "SprucePlank" }, -- 2x2x2
 	},
 
+	-- Item requirements (not blocks): left click the ghost while holding them to put them in
+	items = {
+		{ itemName = "Feather", quantity = 10 },
+		{ itemName = "Stick", quantity = 10 },
+	},
+
 	modelPath = "ReplicatedStorage.Assets.Blueprints.BirdNest",
 	completedModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.BirdNest",
 	completedItemName = "CompletedBirdNest",

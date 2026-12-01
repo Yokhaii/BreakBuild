@@ -3,9 +3,11 @@
 	Works out what a left click would do right now, for the ControlHints panel (bottom right of the HUD).
 	It only reads the hover state the other controllers already keep, so the hint matches the game:
 	  - Breaking tool aiming at a breakable in range -> "Break" (even if its tier is too low)
+	  - Sword aiming at a mob in range               -> "Attack"
 	  - Hammer aiming at something it can remove    -> "Remove"
 	  - Block with its placement preview shown       -> "Place"
 	  - Blueprint / structure with its preview shown -> "Place"
+	  - Item a hovered ghost blueprint still needs  -> "Place" (BirdNest Feathers / Sticks)
 	  - Anything else: a hovered structure can name an action with GetHoverAction(screenPosition)
 	    on its client class (the CropField returns "Plant" for seeds on an empty plot)
 	Desktop only (the hover state is not tracked on touch).
@@ -35,6 +37,7 @@ local mouse = Players.LocalPlayer:GetMouse()
 local BreakingController
 local BuildingController
 local BlueprintPlacementController
+local CombatController
 
 local function getEquippedItemConfig()
 	local inventory = Store:getState().InventoryReducer
@@ -71,11 +74,17 @@ local function computePrimaryAction(): string?
 	if itemConfig.isBreakingTool then
 		return if BreakingController:GetHoveredBreakableId() then "Break" else nil
 	end
+	if itemConfig.isCombatTool then
+		return if CombatController:GetAimedMob() then "Attack" else nil
+	end
 	if itemConfig.type == "Block" then
 		return if BuildingController:IsPreviewVisible() then "Place" else nil
 	end
 	if itemConfig.isBlueprintTool or itemConfig.isStructure then
 		return if BlueprintPlacementController:IsPreviewVisible() then "Place" else nil
+	end
+	if BuildingController:GetDepositTarget() then
+		return "Place"
 	end
 	return getHoveredStructureAction()
 end
@@ -90,6 +99,7 @@ function ControlHintsController:KnitStart()
 	BreakingController = Knit.GetController("BreakingController")
 	BuildingController = Knit.GetController("BuildingController")
 	BlueprintPlacementController = Knit.GetController("BlueprintPlacementController")
+	CombatController = Knit.GetController("CombatController")
 
 	-- Heartbeat runs after the RenderStepped / Heartbeat hover updates of the other controllers
 	RunService.Heartbeat:Connect(function()

@@ -16,8 +16,8 @@ return {
 	IronShovel = "99123868046380",
 	SteelShovel = "111569343961637",
 	-- Swords
-	WoodenSword = "104876364070543",
-	StoneSword = "105042089451194",
-	IronSword = "113645343358538",
-	SteelSword = "102489690222686",
+	WoodenSword = "90568438303366",
+	StoneSword = "106787296942261",
+	IronSword = "73083008929828",
+	SteelSword = "74064692350983",
 }

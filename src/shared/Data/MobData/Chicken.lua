@@ -12,6 +12,11 @@ return {
 		Idle = "Chicken_Idle",
 		Walk = "Chicken_Walk",
 		Run = "Chicken_Run",
+		Death = "Chicken_Death", -- Played once on death (rolls onto its side), holds the last pose
+	},
+	drops = {
+		{ itemName = "Feather", quantity = { 1, 2 } },
+		{ itemName = "RawChicken", quantity = 1 },
 	},
 	defaultBehavior = "Patrolling",
 	patrol = {

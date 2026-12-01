@@ -10,7 +10,8 @@
 	  A tool can break materials of its tier or lower
 	- toolCategory: string - determines which type of materials this tool can break
 	  Categories: "Pickaxe" (stone/ore), "Axe" (logs), "Shovel" (dirt/sand), "Hammer" (structures)
-	- maxDurability: number? - completed breaks before the tool is destroyed (nil = unbreakable)
+	- maxDurability: number? - uses before the tool is destroyed (nil = unbreakable)
+	  Breaking tools: one per completed break. Swords: one per hit on a mob.
 	  Wood 20, Stone 100, Iron 200, Steel 500
 ]]
 
@@ -256,9 +257,10 @@ local Tools = {
 		description = "A basic wooden sword for combat",
 		modelPath = "Assets.Items.WoodenSword",
 		isCombatTool = true,
-		damage = 4,
-		attackSpeed = 1.0,
+		damage = 1.75, -- Cow (10 health) in 6 hits
+		attackSpeed = 1.5,
 		toolTier = "Wood",
+		maxDurability = 20,
 	},
 
 	StoneSword = {
@@ -271,9 +273,10 @@ local Tools = {
 		description = "A stone sword with improved damage",
 		modelPath = "Assets.Items.StoneSword",
 		isCombatTool = true,
-		damage = 6,
-		attackSpeed = 1.0,
+		damage = 2.5, -- Cow in 4 hits
+		attackSpeed = 1.5,
 		toolTier = "Stone",
+		maxDurability = 100,
 	},
 
 	IronSword = {
@@ -286,9 +289,10 @@ local Tools = {
 		description = "An iron sword with high damage",
 		modelPath = "Assets.Items.IronSword",
 		isCombatTool = true,
-		damage = 8,
-		attackSpeed = 1.0,
+		damage = 3.5, -- Cow in 3 hits
+		attackSpeed = 1.5,
 		toolTier = "Iron",
+		maxDurability = 200,
 	},
 	SteelSword = {
 		name = "SteelSword",
@@ -300,9 +304,10 @@ local Tools = {
 		description = "A steel sword with devastating damage",
 		modelPath = "Assets.Items.SteelSword",
 		isCombatTool = true,
-		damage = 10,
-		attackSpeed = 1.0,
+		damage = 5, -- Cow in 2 hits
+		attackSpeed = 1.5,
 		toolTier = "Steel",
+		maxDurability = 500,
 	},
 }
 

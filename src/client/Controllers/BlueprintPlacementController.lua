@@ -846,6 +846,15 @@ local function onBlueprintBlockRemoved(blueprintId, offset)
 	blueprint:UpdateBlockVisual(Vector3.new(offset.x, offset.y, offset.z))
 end
 
+-- Handle items put in a blueprint (definition.items)
+local function onBlueprintItemDeposited(blueprintId, itemName, depositedTotal)
+	local blueprint = activeBlueprints[blueprintId]
+	if not blueprint then return end
+
+	blueprint.DepositedItems[itemName] = depositedTotal
+	blueprint:UpdateVisuals()
+end
+
 -- Handle blueprint completed
 local function onBlueprintCompleted(blueprintId)
 	local blueprint = activeBlueprints[blueprintId]
@@ -925,6 +934,7 @@ function BlueprintPlacementController:KnitStart()
 	BlueprintService.BlueprintRemoved:Connect(onBlueprintRemoved)
 	BlueprintService.BlueprintBlockFilled:Connect(onBlueprintBlockFilled)
 	BlueprintService.BlueprintBlockRemoved:Connect(onBlueprintBlockRemoved)
+	BlueprintService.BlueprintItemDeposited:Connect(onBlueprintItemDeposited)
 	BlueprintService.BlueprintCompleted:Connect(onBlueprintCompleted)
 	BlueprintService.StructurePlaced:Connect(onBlueprintPlaced) -- Structure uses same handler
 

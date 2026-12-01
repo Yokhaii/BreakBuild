@@ -3,6 +3,7 @@
 	Handles inventory input, drag-and-drop, and service communication.
 	Drag-and-drop uses a generic drop zone registry so any UI (backpack, workbench, etc.)
 	can participate. Swaps are optimistic on the client for instant feedback.
+	Also plays the hold pose (Humanoid_ToolHold) while the character holds an item.
 ]=]
 
 -- Services
@@ -16,6 +17,7 @@ local GuiService = game:GetService("GuiService")
 -- Knit packages
 local Packages = ReplicatedStorage.Packages
 local Knit = require(Packages.Knit)
+local Animation = require(Packages.Animation)
 
 -- Player
 local player = Players.LocalPlayer
@@ -45,6 +47,8 @@ local TOGGLE_BACKPACK_KEYS = {
 	Enum.KeyCode.Backquote,
 	Enum.KeyCode.B,
 }
+local HOLD_ANIMATION = "Humanoid_ToolHold"
+local EQUIPPED_SUFFIX = "_Equipped" -- InventoryService names the held model "<ItemName>_Equipped"
 local DROP_KEY = Enum.KeyCode.G
 local HAMMER_KEY = Enum.KeyCode.H
 local HOTBAR_SIZE = 7
@@ -476,6 +480,49 @@ local function onInputEnded(input, gameProcessed)
 	end
 end
 
+--|| Held item pose ||--
+
+-- The default Animate script only plays its "toolnone" hold animation for a Tool whose Handle
+-- is a direct child. Our held items are welded models (Handle inside), so it never does:
+-- play the same animation while an "<Item>_Equipped" model is in the character.
+local function isHeldItem(child: Instance): boolean
+	return child:IsA("Model") and string.sub(child.Name, -#EQUIPPED_SUFFIX) == EQUIPPED_SUFFIX
+end
+
+local function watchHeldItem(character: Model)
+	local holding = false
+
+	-- Deferred: switching items removes the old model and adds the new one in a row
+	local function refresh()
+		local nowHolding = false
+		for _, child in ipairs(character:GetChildren()) do
+			if isHeldItem(child) then
+				nowHolding = true
+				break
+			end
+		end
+		if nowHolding == holding or not character.Parent then return end
+		holding = nowHolding
+		if holding then
+			Animation:PlayAnim(HOLD_ANIMATION, character)
+		else
+			Animation:StopAnim(HOLD_ANIMATION, character)
+		end
+	end
+
+	character.ChildAdded:Connect(function(child)
+		if isHeldItem(child) then
+			task.defer(refresh)
+		end
+	end)
+	character.ChildRemoved:Connect(function(child)
+		if isHeldItem(child) then
+			task.defer(refresh)
+		end
+	end)
+	refresh()
+end
+
 --|| Public Functions ||--
 
 -- Starts a drag from a chest slot. When dropped onto an inventory slot (gridIndex >= 1)
@@ -677,6 +724,11 @@ function InventoryController:KnitStart()
 		updatePendingPress()
 		updateDragPosition()
 	end)
+
+	player.CharacterAdded:Connect(watchHeldItem)
+	if player.Character then
+		watchHeldItem(player.Character)
+	end
 end
 
 return InventoryController

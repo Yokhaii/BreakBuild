@@ -310,6 +310,7 @@ CONTROL HINTS (HUD/Components/ControlHints + Controllers/ControlHintsController.
       Hammer + BuildingController:GetRemovalTarget()             -> "Remove"
       Block + BuildingController:IsPreviewVisible()              -> "Place"
       Blueprint/Structure + BlueprintPlacementController:IsPreviewVisible() -> "Place"
+      Item a hovered ghost still needs + BuildingController:GetDepositTarget() -> "Place"
       otherwise: hovered structure's client class GetHoverAction(screenPosition)
         (CropField: "Plant" with seeds on an empty plot)
   - G Drop: only when the equipped item is dropable

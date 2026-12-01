@@ -81,6 +81,24 @@ function ServerBaseBlueprint:FillBlock(offset: Vector3, blockType: string, block
 	return true, isCorrect
 end
 
+-- Put required items (definition.items) in the blueprint, up to the missing amount
+-- Returns how many were taken
+function ServerBaseBlueprint:DepositItem(itemName: string, quantity: number): number
+	local taken = math.min(self:GetMissingItemCount(itemName), quantity)
+	if taken <= 0 then
+		return 0
+	end
+
+	self.DepositedItems[itemName] = (self.DepositedItems[itemName] or 0) + taken
+
+	if self:IsComplete() and self.CompletedAt == 0 then
+		self.CompletedAt = os.time()
+		self.OnCompleted:Fire()
+	end
+
+	return taken
+end
+
 -- Remove a filled block from the blueprint
 function ServerBaseBlueprint:RemoveFilledBlock(offset: Vector3): boolean
 	local offsetKey = self:_OffsetToKey(offset)

@@ -3,6 +3,7 @@
 @.claude/blueprint-system-instructions.md
 @.claude/breaking-system-instructions.md
 @.claude/building-system-instructions.md
+@.claude/combat-system-instructions.md
 @.claude/crafting-system-instructions.md
 @.claude/inventory-items-instructions.md
 @.claude/mob-system-instructions.md

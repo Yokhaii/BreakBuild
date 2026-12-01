@@ -9,13 +9,15 @@
 	  Attack(target)     called by the Aggressive behavior when in range (default: nothing)
 
 	Replicated to clients via model attributes (MobConfig.Attributes):
-	  MoveState (Idle/Walk/Run, the client plays the animation), Enabled, Health, MaxHealth
+	  MoveState (Idle/Walk/Run, the client plays the animation), Enabled, Health, MaxHealth,
+	  Dead (the client plays the Death animation)
 ]=]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local MobConfig = require(ReplicatedStorage.Shared.Config.MobConfig)
+local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local MobMover = require(script.Parent.MobMover)
 
 local Behaviors = {}
@@ -179,11 +181,21 @@ end
 
 function BaseMob:Attack(_target: Player) end
 
--- MobService listens to Died and despawns the mob
+-- Push the mob away from `fromPosition` (CombatConfig knockback), also on the killing hit
+function BaseMob:ApplyKnockback(fromPosition: Vector3)
+	local away = self.Root.Position - fromPosition
+	away = Vector3.new(away.X, 0, away.Z)
+	away = away.Magnitude > 1e-3 and away.Unit or -self.Root.CFrame.LookVector
+	self.Mover:Knockback(away * CombatConfig.KnockbackSpeed + Vector3.new(0, CombatConfig.KnockbackUpSpeed, 0), CombatConfig.KnockbackDuration)
+end
+
+-- Stops for good and sets the Dead attribute (the client plays the Death animation).
+-- MobService listens to Died and despawns the body after CombatConfig.DeathDespawnDelay.
 function BaseMob:Die(killer)
 	if self.IsDead then return end
 	self.IsDead = true
 	self:SetBehavior("Immobile")
+	self.Model:SetAttribute(ATTRIBUTES.Dead, true)
 	self.Died:Fire(killer)
 end
 

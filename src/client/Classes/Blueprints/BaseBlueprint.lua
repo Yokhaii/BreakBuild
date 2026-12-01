@@ -320,7 +320,7 @@ local function blinkGhostBlock(part, glass, ghostTransparency)
 	end)
 end
 
--- Compute filled/total counts per unique block type
+-- Compute filled/total counts per unique block type, then per required item (definition.items)
 function ClientBaseBlueprint:_ComputeBlockRequirements()
 	if not self.Definition then return {}, {} end
 
@@ -340,6 +340,14 @@ function ClientBaseBlueprint:_ComputeBlockRequirements()
 		if filled and filled.blockType == bt then
 			requirements[bt].filled += 1
 		end
+	end
+
+	for _, itemReq in ipairs(self.Definition.items or {}) do
+		requirements[itemReq.itemName] = {
+			total = itemReq.quantity,
+			filled = math.min(self.DepositedItems[itemReq.itemName] or 0, itemReq.quantity),
+		}
+		table.insert(order, itemReq.itemName)
 	end
 
 	return requirements, order

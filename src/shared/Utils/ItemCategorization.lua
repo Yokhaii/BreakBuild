@@ -10,7 +10,7 @@ function ItemCategorization.getItemCategory(itemConfig)
 		return "backpack"
 	end
 
-	if itemConfig.type == "Ore" or itemConfig.type == "Crop" then
+	if itemConfig.type == "Ore" or itemConfig.type == "Crop" or itemConfig.type == "MobDrop" or itemConfig.type == "Food" then
 		return "backpack"
 	end
 

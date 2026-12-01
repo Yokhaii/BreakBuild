@@ -12,6 +12,11 @@ return {
 		Idle = "Cow_Idle",
 		Walk = "Cow_Walk",
 		Run = "Cow_Run",
+		Death = "Cow_Death", -- Played once on death (rolls onto its side), holds the last pose
+	},
+	drops = { -- Given to the killer's inventory (CombatService)
+		{ itemName = "Steak", quantity = { 1, 2 } }, -- { min, max } or a number
+		{ itemName = "CowSkin", quantity = 1 },
 	},
 	defaultBehavior = "Patrolling",
 	patrol = {

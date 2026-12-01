@@ -12,6 +12,16 @@ local Ores = {
 		description = "Stone shard used to craft stone tools",
 		modelPath = "ReplicatedStorage.Assets.Items.StoneShard",
 	},
+	Stick = {
+		name = "Stick",
+		displayName = "Stick",
+		type = "Ore",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Wooden stick used to craft tool handles",
+		modelPath = "ReplicatedStorage.Assets.Items.Stick",
+	},
 	IronOre = {
 		name = "IronOre",
 		displayName = "IronOre",

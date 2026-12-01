@@ -8,6 +8,7 @@ return {
 		order = 1,
 		inputs = {
 			{ itemName = "SprucePlank", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "WoodenPickaxe", quantity = 1 },
@@ -21,6 +22,7 @@ return {
 		order = 2,
 		inputs = {
 			{ itemName = "SprucePlank", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "WoodenAxe", quantity = 1 },
@@ -34,6 +36,7 @@ return {
 		order = 3,
 		inputs = {
 			{ itemName = "SprucePlank", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "WoodenShovel", quantity = 1 },
@@ -47,6 +50,7 @@ return {
 		order = 4,
 		inputs = {
 			{ itemName = "SprucePlank", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "WoodenSword", quantity = 1 },
@@ -62,7 +66,7 @@ return {
 		order = 5,
 		inputs = {
 			{ itemName = "StoneShard", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "StonePickaxe", quantity = 1 },
@@ -76,7 +80,7 @@ return {
 		order = 6,
 		inputs = {
 			{ itemName = "StoneShard", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "StoneAxe", quantity = 1 },
@@ -90,7 +94,7 @@ return {
 		order = 7,
 		inputs = {
 			{ itemName = "StoneShard", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "StoneShovel", quantity = 1 },
@@ -104,7 +108,7 @@ return {
 		order = 8,
 		inputs = {
 			{ itemName = "StoneShard", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "StoneSword", quantity = 1 },
@@ -120,7 +124,7 @@ return {
 		order = 9,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronPickaxe", quantity = 1 },
@@ -134,7 +138,7 @@ return {
 		order = 10,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronAxe", quantity = 1 },
@@ -148,7 +152,7 @@ return {
 		order = 11,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronShovel", quantity = 1 },
@@ -162,7 +166,7 @@ return {
 		order = 12,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
-			{ itemName = "SprucePlank", quantity = 2 },
+			{ itemName = "Stick", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronSword", quantity = 1 },

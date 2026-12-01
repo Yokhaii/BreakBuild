@@ -301,10 +301,13 @@ function BreakingService:StartBreaking(player: Player, breakableId: string): boo
 	local breakTime
 	if not canBreak then
 		breakTime = math.huge
-	elseif breakable.customBreakTime then
-		breakTime = breakable.customBreakTime / toolConfig.breakSpeed
 	else
-		breakTime = MaterialData.GetBreakTime(breakable.materialType, toolConfig.breakSpeed, toolConfig.toolCategory)
+		breakTime = MaterialData.GetBreakTime(
+			breakable.materialType,
+			toolConfig.breakSpeed,
+			toolConfig.toolCategory,
+			breakable.customBreakTime
+		)
 	end
 	breakTime *= 1 - getStreakBonus(player)
 

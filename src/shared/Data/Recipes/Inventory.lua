@@ -38,4 +38,17 @@ return {
 			{ itemName = "StoneShard", quantity = 1 },
 		},
 	},
+	Stick = {
+		id = "Stick",
+		displayName = "Stick",
+		stationType = "Inventory",
+		craftTime = 2,
+		order = 4,
+		inputs = {
+			{ itemName = "SprucePlank", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "Stick", quantity = 1 },
+		},
+	},
 }

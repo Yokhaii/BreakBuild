@@ -67,6 +67,8 @@ SHARED:
   src/shared/Data/Items/Structures.lua -- Completed structure items
   src/shared/Data/Items/Seeds.lua      -- Seed items (planted on the CropField)
   src/shared/Data/Items/Crops.lua      -- Crop items (harvested from the CropField)
+  src/shared/Data/Items/MobDrops.lua   -- Mob drop items (given when a mob is killed)
+  src/shared/Data/Items/Food.lua       -- Food items (mob meat cooked in the Furnace)
   src/shared/Utils/ItemCategorization.lua -- Hotbar vs backpack routing
   src/shared/Config/DroppedItemConfig.lua -- Drop/pickup/hover tuning
 
@@ -103,17 +105,19 @@ TOOL-SPECIFIC (Breaking Tools):
     breakSpeed = 1.0,              -- Multiplier (higher = faster)
     toolTier = "Wood",             -- Hand/Wood/Stone/Iron/Gold/Diamond
     canBreakAll = false,           -- Bypass tier check if true
-    maxDurability = 20,            -- Completed breaks before the tool is destroyed
+    maxDurability = 20,            -- Uses (completed breaks) before the tool is destroyed
                                    -- (Wood 20, Stone 100, Iron 200, Steel 500;
                                    --  nil = unbreakable: Hammer, DevPickaxe)
   }
 
-TOOL-SPECIFIC (Combat):
+TOOL-SPECIFIC (Combat, see combat-system-instructions.md):
   {
     type = "Tool",
     isCombatTool = true,
-    damage = 10,
-    attackSpeed = 1.0,
+    damage = 10,                   -- Health removed per hit
+    attackSpeed = 1.0,             -- Cooldown = CombatConfig.BaseAttackCooldown / attackSpeed
+    maxDurability = 20,            -- Hits on mobs before the sword is destroyed
+                                   -- (Wood 20, Stone 100, Iron 200, Steel 500)
   }
 
 TOOL-SPECIFIC (Hammer):
@@ -148,7 +152,7 @@ BLOCKS:
   Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | Bedrock (4x4x4)
 
 ORES:
-  StoneShard | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
+  StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
   All stackable (max 64)
 
 TOOLS (Breaking):
@@ -159,7 +163,7 @@ TOOLS (Breaking):
   WoodenShovel / StoneShovel / IronShovel
 
 TOOLS (Combat):
-  WoodenSword / StoneSword / IronSword
+  WoodenSword (1.75 dmg) / StoneSword (2.5) / IronSword (3.5) / SteelSword (5)
 
 TOOLS (Special):
   Hammer (slot 0, removal tool, non-droppable)
@@ -169,6 +173,12 @@ SEEDS (type "Seed", hotbar, see CropData):
 
 CROPS (type "Crop", backpack like ores):
   Wheat | Carrot | Melon
+
+MOB DROPS (type "MobDrop", backpack like ores, see MobData drops):
+  Steak | CowSkin (Cow) | Wool | SheepMeat (Sheep) | Feather | RawChicken (Chicken)
+
+FOOD (type "Food", backpack, cooked in the Furnace):
+  CookedSteak (Steak) | CookedMutton (SheepMeat) | CookedChicken (RawChicken)
 
 BLUEPRINTS:
   WorkbenchBlueprint | FurnaceBlueprint | StoneCutterBlueprint
@@ -202,11 +212,12 @@ NOTE: Backpack uses STRING keys ("1" to "21") for JSON/ProfileService
 compatibility. Hotbar uses numeric keys [1] to [7].
 
 TOOL DURABILITY:
-  Tools with maxDurability carry item.durability (remaining breaks).
+  Tools with maxDurability carry item.durability (remaining uses).
   - AddItem gives each such tool its own slot (quantity 1, full durability
     unless a durability argument is passed, e.g. when withdrawn from a chest)
   - BreakingService calls InventoryService:WearEquippedTool(player) on every
-    completed break; at 0 the tool is unequipped, removed, and ToolBroken fires
+    completed break, CombatService on every hit landed on a mob (swords);
+    at 0 the tool is unequipped, removed, and ToolBroken fires
   - Chests store each tool as its own entry with its durability
   - Tools saved before durability existed are filled to full on load
   - DurabilityBar (Roact/Components/Global) shows it on hotbar/backpack/chest
@@ -240,7 +251,7 @@ AddItem(player, itemName, quantity):
 
 ITEM CATEGORIZATION:
   - Tools, Blueprints, Structures → prefer Hotbar
-  - Blocks, Ores → prefer Backpack
+  - Blocks, Ores, Crops, MobDrops, Food → prefer Backpack
   - If preferred target is full, overflow to other
 
 ================================================================================
@@ -298,6 +309,17 @@ EQUIP (InventoryService:EquipItem):
     5. WeldConstraint: Part0=RightHand, Part1=PrimaryPart
     6. Set EquippedSlot = slot
     7. Fire ItemEquipped(player, slot, itemName)
+
+HOLD POSE (client, InventoryController):
+  The default R15 Animate script only plays its "toolnone" hold animation for a Tool with
+  a direct Handle child, which our welded "<Item>_Equipped" models are not. So while one is
+  in the local character, InventoryController plays Humanoid_ToolHold (looped, Idle
+  priority): right arm a bit forward, elbow bent, item held at waist height, the arm no
+  longer swings while walking/running (lower than Roblox's toolnone). Only the right arm
+  joints are weighted, so the run keeps moving the torso and legs. Action animations
+  (Humanoid_Mining, Humanoid_SwordSwing) play over it.
+  Source: 3DModel/humanoid_animations.py (change the RightUpperArm / RightLowerArm angles
+  to raise or lower it, upload, put the id in AnimationDataFolder/Humanoid_ToolHold.lua).
 
 UNEQUIP (InventoryService:UnequipItem):
   1. Destroy equipped model

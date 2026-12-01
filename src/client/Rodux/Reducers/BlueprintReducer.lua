@@ -42,6 +42,14 @@ local function buildAvailableBlueprints()
 			})
 		end
 
+		-- Item requirements (not blocks, put in the ghost by clicking it)
+		for _, itemReq in ipairs(definition.items or {}) do
+			table.insert(materials, {
+				Type = itemReq.itemName,
+				Amount = itemReq.quantity,
+			})
+		end
+
 		table.insert(blueprints, {
 			Id = definition.id,
 			Name = definition.id, -- identifier: item names, models, recipes, tutorial targets

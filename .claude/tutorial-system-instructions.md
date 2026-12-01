@@ -83,9 +83,11 @@ SHARED:
                                                beam to ghost blueprint
   5. CraftPickaxe          Own WoodenPickaxe   Beam to Workbench -> spotlight
                                                recipe -> CRAFT -> wait
-                                               (uses the 4 leftover planks; only
-                                               falls back to a plank craft if
-                                               the player is short)
+                                               (3 planks + 2 Sticks: crafts the
+                                               missing Sticks from the leftover
+                                               planks first, only as many as
+                                               needed; falls back to a plank
+                                               craft if the player is short)
   6. CollectStone          Own 4 Stone         Equip pickaxe -> beam to closest
                                                Stone above the ground layer
                                                (grid y >= MinGridHeight),

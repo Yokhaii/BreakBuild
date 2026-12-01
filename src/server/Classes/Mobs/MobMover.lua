@@ -8,6 +8,8 @@
 	    jumpHeight), a vertical LinearVelocity lifts the ball onto it BEFORE the ball touches
 	    the edge, and holds it there until the ball is over the top. Off the rest of the time,
 	    so on flat ground the ball just rests on the ground.
+	  - Knockback: for a short time the plane velocity follows a decaying push instead of
+	    the behavior (a hit), plus an upward pop
 	The round CollidePart has no friction, so the speed is the same on every ground.
 ]=]
 
@@ -44,6 +46,9 @@ function MobMover.new(root: BasePart, collidePart: BasePart?, jumpHeight: number
 	self.StuckTime = 0
 	self.StepTargetY = nil -- feet height the step-up is lifting the mob to (nil = off)
 	self.StepHoldUntil = 0
+	self.KnockbackVelocity = Vector3.zero
+	self.KnockbackDuration = 0
+	self.KnockbackUntil = 0
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "MoverAttachment"
@@ -129,6 +134,18 @@ function MobMover:FaceTowards(position: Vector3?)
 	self.FaceTarget = position
 end
 
+-- Push the mob: X/Z = push that fades out over `duration` seconds (overrides the behavior's
+-- movement meanwhile), Y = upward pop
+function MobMover:Knockback(velocity: Vector3, duration: number)
+	local planar = flat(velocity)
+	self.KnockbackVelocity = planar
+	self.KnockbackDuration = duration
+	self.KnockbackUntil = os.clock() + duration
+	self.StepTargetY = nil
+	self.StepVelocity.Enabled = false
+	self.Root.AssemblyLinearVelocity = Vector3.new(planar.X, velocity.Y, planar.Z)
+end
+
 --|| State ||--
 
 function MobMover:GetPosition(): Vector3
@@ -159,6 +176,14 @@ end
 --|| Heartbeat ||--
 
 function MobMover:Step(dt: number)
+	local now = os.clock()
+	if now < self.KnockbackUntil then
+		local push = self.KnockbackVelocity * ((self.KnockbackUntil - now) / self.KnockbackDuration)
+		self.LinearVelocity.PlaneVelocity = Vector2.new(push.X, push.Z)
+		self.StuckTime = 0
+		return
+	end
+
 	local position = self.Root.Position
 	local velocity = Vector3.zero
 

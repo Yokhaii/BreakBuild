@@ -238,11 +238,12 @@ end
 
 -- Get the break time for a material with tool speed applied
 -- toolCategory is optional; only matching categories get the speed bonus
-function MaterialData.GetBreakTime(materialName: string, toolBreakSpeed: number, toolCategory: string?): number
+-- baseTimeOverride is optional; replaces the material's breakTime (e.g. tree logs)
+function MaterialData.GetBreakTime(materialName: string, toolBreakSpeed: number, toolCategory: string?, baseTimeOverride: number?): number
     local props = MaterialData.Properties[materialName]
-    if not props then return 2.0 end
+    if not props then return baseTimeOverride or 2.0 end
 
-    local baseTime = props.breakTime or 2.0
+    local baseTime = baseTimeOverride or props.breakTime or 2.0
 
     if props.preferredToolCategory and toolCategory ~= props.preferredToolCategory then
         return baseTime / BreakingConfig.BareHandBreakSpeed

@@ -18,5 +18,7 @@ return {
 		{ key = "Block", label = "Blocks" },
 		{ key = "Ore", label = "Ores" },
 		{ key = "Tool", label = "Tools" },
+		{ key = "MobDrop", label = "Drops" },
+		{ key = "Food", label = "Food" },
 	},
 }

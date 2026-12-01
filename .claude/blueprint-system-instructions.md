@@ -89,6 +89,10 @@ SHARED:
     ...
   },
 
+  items = {                           -- Optional: item requirements (section 19)
+    { itemName = "Feather", quantity = 10 },
+  },
+
   modelPath = "ReplicatedStorage.Assets.Blueprints.Workbench",
   completedModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.Workbench",
   completedItemName = "CompletedWorkbench",
@@ -131,6 +135,7 @@ LOGCUTTER:
 
 BIRDNEST (passive, see section 16):
   - 3 Log (4x4x4) trunk + 16 SprucePlank (2x2x2) nest on top
+  - + 10 Feather and 10 Stick put in by clicking the ghost (items, section 19)
   - No crafting: its bird brings back loot every 2 minutes
 
 CROPFIELD (crops, see section 18):
@@ -334,6 +339,7 @@ SERIALIZED BLUEPRINT:
     rotation = 0,
     ownerId = 12345678,
     completedAt = 1234567890,          -- os.time() or 0
+    depositedItems = { Feather = 10 }, -- items put in (definition.items), section 19
     filledBlocks = {
       ["0,0,0"] = { blockType = "SprucePlank", blockId = "123_5" },
       ["0,0,6"] = { blockType = "SprucePlank", blockId = "123_6" },
@@ -407,6 +413,7 @@ BlueprintService → Client:
   - BlueprintRemoved(blueprintId)
   - BlueprintBlockFilled(blueprintId, offset, blockType, isCorrect)
   - BlueprintBlockRemoved(blueprintId, offset)
+  - BlueprintItemDeposited(blueprintId, itemName, depositedTotal)
   - BlueprintCompleted(blueprintId)
   - StructurePlaced(structureData)
   - CraftingProgressUpdated(blueprintId, progress, secsRemaining)
@@ -561,6 +568,30 @@ MODELS:
     completed model. CropFieldService ticks every 1s -> field:SyncPlots(plots, now),
     which only swaps a model when its crop/stage changed.
   - Source: 3DModel/crops.blend (seeds, crops and the 9 stage models).
+
+================================================================================
+19. ITEM REQUIREMENTS (NOT BLOCKS)
+================================================================================
+
+A blueprint can also need items that are not blocks (BirdNest: 10 Feather +
+10 Stick). Listed in the definition's `items`; the blueprint completes only
+when every block slot is correct AND every item is in (shared IsComplete).
+
+  - Player holds the item (hotbar, equipped) and left clicks / taps the ghost
+    -> BlueprintService:DepositItem(blueprintId): takes ONE of the equipped item
+       per click (10 clicks for 10 Feathers), refused once none is missing
+       (GetMissingItemCount). Can complete the blueprint.
+  - Stored in blueprint.DepositedItems = { [itemName] = quantity }, saved as
+    PlacedBlueprints[i].depositedItems. Removing the ghost with the Hammer
+    (RemoveUncompletedBlueprint) gives them back (dropped on the ground when
+    the inventory is full).
+  - Client (BuildingController, outside building mode): the ghost is a target
+    only while the equipped item is still needed (canDepositInto) -> outline
+    + name billboard, ControlHints "Place" (GetDepositTarget). Built blocks
+    cover the ghost, so aiming at a block that fills a ghost slot targets the
+    ghost (getBlueprintModelFilledBy).
+  - The ghost's requirements billboard and the Blueprint menu Materials list
+    the items after the blocks ("Feather 3/10").
 
 ================================================================================
 END OF DOCUMENT

@@ -14,6 +14,7 @@ MobConfig.Attributes = {
 	Enabled = "Enabled", -- false while frozen (dev spawn)
 	Health = "Health",
 	MaxHealth = "MaxHealth",
+	Dead = "Dead", -- true once killed: the client plays the Death animation (despawned a bit later)
 }
 
 -- AI decisions (behaviors) run this many times per second; movement runs every Heartbeat

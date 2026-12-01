@@ -70,4 +70,48 @@ return {
 			{ itemName = "GoldIngot", quantity = 1 },
 		},
 	},
+
+	-- Cooking (mob drops)
+	CookedSteak = {
+		id = "CookedSteak",
+		displayName = "Cooked Steak",
+		stationType = "Furnace",
+		craftTime = 6,
+		order = 6,
+		inputs = {
+			{ itemName = "Steak", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "CookedSteak", quantity = 1 },
+		},
+	},
+	CookedMutton = {
+		id = "CookedMutton",
+		displayName = "Cooked Mutton",
+		stationType = "Furnace",
+		craftTime = 6,
+		order = 7,
+		inputs = {
+			{ itemName = "SheepMeat", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "CookedMutton", quantity = 1 },
+		},
+	},
+	CookedChicken = {
+		id = "CookedChicken",
+		displayName = "Cooked Chicken",
+		stationType = "Furnace",
+		craftTime = 6,
+		order = 8,
+		inputs = {
+			{ itemName = "RawChicken", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "CookedChicken", quantity = 1 },
+		},
+	},
 }
