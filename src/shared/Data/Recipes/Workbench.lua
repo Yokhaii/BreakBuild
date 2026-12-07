@@ -115,16 +115,32 @@ return {
 		},
 	},
 
-	-- Iron tier
+	-- Tier 2 (Tanning Rack): Leather, then iron tools with a leather grip
+	Leather = {
+		id = "Leather",
+		displayName = "Leather",
+		stationType = "Workbench",
+		requiredTier = 2,
+		craftTime = 5,
+		order = 9,
+		inputs = {
+			{ itemName = "CowSkin", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "Leather", quantity = 1 },
+		},
+	},
 	IronPickaxe = {
 		id = "IronPickaxe",
 		displayName = "Iron Pickaxe",
 		stationType = "Workbench",
+		requiredTier = 2,
 		craftTime = 5,
-		order = 9,
+		order = 10,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
 			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronPickaxe", quantity = 1 },
@@ -134,11 +150,13 @@ return {
 		id = "IronAxe",
 		displayName = "Iron Axe",
 		stationType = "Workbench",
+		requiredTier = 2,
 		craftTime = 5,
-		order = 10,
+		order = 11,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
 			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronAxe", quantity = 1 },
@@ -148,11 +166,13 @@ return {
 		id = "IronShovel",
 		displayName = "Iron Shovel",
 		stationType = "Workbench",
+		requiredTier = 2,
 		craftTime = 5,
-		order = 11,
+		order = 12,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
 			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronShovel", quantity = 1 },
@@ -162,11 +182,13 @@ return {
 		id = "IronSword",
 		displayName = "Iron Sword",
 		stationType = "Workbench",
+		requiredTier = 2,
 		craftTime = 5,
-		order = 12,
+		order = 13,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 3 },
 			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
 		},
 		outputs = {
 			{ itemName = "IronSword", quantity = 1 },

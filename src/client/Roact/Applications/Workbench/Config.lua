@@ -5,6 +5,12 @@ return {
 	PanelAnchorPoint = Vector2.new(1, 1),
 	PanelAspectRatio = 0.65,
 
+	-- Recipe panel content: filter buttons on top, recipe list under them
+	RecipeFilterSize = UDim2.fromScale(0.96, 0.06),
+	RecipeFilterPosition = UDim2.fromScale(0.02, 0.015),
+	RecipeListSize = UDim2.fromScale(1, 0.92),
+	RecipeListPosition = UDim2.fromScale(0, 0.08),
+
 	-- Top panel (TopPanelFrame) - sits above the backpack
 	TopPanelSize = UDim2.fromScale(1, 0.4),
 	TopPanelPosition = UDim2.fromScale(0.5, -0.03),
@@ -25,6 +31,10 @@ return {
 
 	-- Item slots
 	SlotSize = UDim2.fromScale(0.12, 0.8),
+	IngredientSlotsByTier = { 2, 3, 3, 3 }, -- input slots shown per station tier
+	MaxInputSlots = 4, -- extra pool items get their own slot, up to this
+	MaxCraftCount = 99, -- most sets one craft can take (the server clamps to 99 too)
+	TierTitleFormat = "%s · Tier %d",
 	MissingSlotBackgroundColor = Color3.fromRGB(110, 70, 70),
 	MissingImageTransparency = 0.5,
 

@@ -1,6 +1,6 @@
 # TODO — Station Upgrades (Workbench & Furnace)
 
-Status: **design agreed (revised 2026-12-01), not implemented.**
+Status: **design agreed (revised 2026-12-01). Workbench Tier 2 (Tanning Rack) done 2026-12-07; the rest not implemented.**
 
 Read first when picking this up: `blueprint-system-instructions.md`, `crafting-system-instructions.md`, `building-system-instructions.md`, and the root `CLAUDE.md` ("New item, end to end") for every new model.
 
@@ -138,12 +138,12 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 - [ ] Data: new upgrade blueprints (Anvil + Lava Pool, Tanning Rack, Welding Station, Hydraulic Press, Robotic Arm).
 - [ ] Data: Electricity item + thunder icon.
 - [ ] Models + icons for each new blueprint (Blender → Roblox pipeline).
-- [ ] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order, to one station only.
-- [ ] Server: reset to Tier 1 and clear charge when an upgrade structure is removed.
-- [ ] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
+- [x] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order, to one station only. (computed: BlueprintFootprint.GetStationTier)
+- [ ] Server: reset to Tier 1 and clear charge when an upgrade structure is removed. (Tier reset done, computed; charge not built yet)
+- [x] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
 - [ ] Recipes: move Iron tools (→ WB T2, + Leather grip), Steel Ingot (→ F T2), Steel items (→ WB T3); add Leather (Tanning Rack).
 - [ ] Crafting: station charge, Electricity item charging (+10%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches).
-- [ ] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
+- [x] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
 - [ ] UI: Furnace redesign: ingredient slots on top (1/2/3 by tier), fuel slot underneath.
 - [ ] UI: charge bar, thunder icon on electric recipes, boost toggle.
 - [ ] Recipes: new tier recipes (1–3 inputs, whatever makes sense), electric recipes, Iron Gear (WB T2), Steel Gear (WB T3, electric).

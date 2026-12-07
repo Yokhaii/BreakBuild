@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local BlueprintFootprint = require(ReplicatedStorage.Shared.Utils.BlueprintFootprint)
 local ServerBaseBlueprint = require(game:GetService("ServerScriptService").Server.Classes.Blueprints.BaseBlueprint)
 
 -- Services (to be initialized)
@@ -32,6 +33,7 @@ local BlueprintService = Knit.CreateService({
 		BlueprintItemDeposited = Knit.CreateSignal(), -- (blueprintId, itemName, depositedTotal)
 		BlueprintCompleted = Knit.CreateSignal(), -- (blueprintId)
 		StructurePlaced = Knit.CreateSignal(), -- (structureData) - when completed structure is placed from inventory
+		StationUpgraded = Knit.CreateSignal(), -- (stationDisplayName, tier) - an upgrade now applies to a station
 	},
 
 	-- Server-side signal fired after a blueprint is placed, filled, completed or removed: (player, blueprintId)
@@ -200,6 +202,23 @@ local function areAllBlocksWithinBounds(anchorRelativePosition: Vector3, definit
 end
 
 -- Handle blueprint completion - replace blocks with completed model
+-- "Workbench upgraded to Tier 2!": after an upgrade (or a station next to one) is completed or placed
+local function notifyStationTier(player, blueprint)
+	local blueprints = playerBlueprints[player]
+	if not blueprints or not blueprint.Definition then return end
+
+	local station = blueprint
+	if blueprint.Definition.upgrade then
+		station = BlueprintFootprint.FindUpgradeTarget(blueprint.Definition, blueprint.RelativePosition, blueprints)
+	end
+	if not station then return end
+
+	local tier = BlueprintFootprint.GetStationTier(station, blueprints)
+	if tier > 1 then
+		BlueprintService.Client.StationUpgraded:Fire(player, station.Definition.displayName, tier)
+	end
+end
+
 local function onBlueprintCompleted(player, blueprint)
 	print("[BlueprintService] Blueprint completed:", blueprint.Id)
 
@@ -242,16 +261,13 @@ local function onBlueprintCompleted(player, blueprint)
 			end,
 		})
 	end
+
+	notifyStationTier(player, blueprint)
 end
 
--- Compute world-space AABB for a blueprint given its anchor center position
+-- Compute the AABB (relative to the area origin) of a blueprint given its anchor center position
 local function getBlueprintAABB(anchorRelative, definition)
-	local minOffset, maxOffset = BlueprintDefinitions.GetBounds(definition)
-	local HALF_BLOCK = 2
-	local halfVec = Vector3.new(HALF_BLOCK, HALF_BLOCK, HALF_BLOCK)
-	local bpMin = anchorRelative + minOffset - halfVec
-	local bpMax = anchorRelative + maxOffset + halfVec
-	return bpMin, bpMax
+	return BlueprintFootprint.GetAABB(definition, anchorRelative)
 end
 
 -- Check if blueprint overlaps with existing blueprints for this player
@@ -259,19 +275,45 @@ local function hasCollision(player, anchorRelative, definition)
 	local blueprints = playerBlueprints[player]
 	if not blueprints then return false end
 
-	local newMin, newMax = getBlueprintAABB(anchorRelative, definition)
-
 	for _, blueprint in pairs(blueprints) do
 		if not blueprint.Definition then continue end
-		local bpMin, bpMax = getBlueprintAABB(blueprint.RelativePosition, blueprint.Definition)
-
-		if newMin.X < bpMax.X and newMax.X > bpMin.X and
-		   newMin.Y < bpMax.Y and newMax.Y > bpMin.Y and
-		   newMin.Z < bpMax.Z and newMax.Z > bpMin.Z then
+		if BlueprintFootprint.Overlaps(definition, anchorRelative, blueprint.Definition, blueprint.RelativePosition) then
 			return true
 		end
 	end
 
+	return false
+end
+
+-- Upgrade blueprints (definition.upgrade) must touch a completed station of their type
+local function getUpgradePlacementError(player, anchorRelative, definition)
+	if not definition.upgrade then return nil end
+
+	local target = BlueprintFootprint.FindUpgradeTarget(definition, anchorRelative, playerBlueprints[player] or {})
+	if not target then
+		return "Must touch your " .. definition.upgrade.stationType
+	end
+	return nil
+end
+
+-- How many blueprints of this type the player has placed (ghosts and completed structures)
+local function countPlacedBlueprints(blueprintData, blueprintType)
+	local count = 0
+	for _, bp in ipairs(blueprintData.PlacedBlueprints) do
+		if bp.blueprintType == blueprintType then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function hasInventoryItem(inventory, itemName)
+	for _, item in pairs(inventory.Hotbar) do
+		if item.itemName == itemName then return true end
+	end
+	for _, item in pairs(inventory.Backpack) do
+		if item.itemName == itemName then return true end
+	end
 	return false
 end
 
@@ -318,6 +360,11 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType)
 		return false, "Overlapping with existing structure"
 	end
 
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	if upgradeError then
+		return false, upgradeError
+	end
+
 	-- Get player data
 	local blueprintData = getBlueprintData(player)
 	if not blueprintData then
@@ -325,14 +372,7 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType)
 	end
 
 	-- Check max quantity
-	local currentCount = 0
-	for _, bp in ipairs(blueprintData.PlacedBlueprints) do
-		if bp.blueprintType == blueprintType then
-			currentCount = currentCount + 1
-		end
-	end
-
-	if currentCount >= definition.maxQuantity then
+	if countPlacedBlueprints(blueprintData, blueprintType) >= definition.maxQuantity then
 		return false, "Maximum quantity reached"
 	end
 
@@ -866,6 +906,16 @@ function BlueprintService:PlaceStructure(player, position, structureItemName)
 		return false, "Overlapping with existing structure"
 	end
 
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	if upgradeError then
+		return false, upgradeError
+	end
+
+	local placedData = getBlueprintData(player)
+	if placedData and countPlacedBlueprints(placedData, blueprintType) >= definition.maxQuantity then
+		return false, "Maximum quantity reached"
+	end
+
 	-- Check if player has the item equipped
 	local inventory = InventoryService:GetInventory(player)
 	if not inventory or not inventory.EquippedSlot then
@@ -962,9 +1012,18 @@ function BlueprintService:PlaceStructure(player, position, structureItemName)
 	-- Notify client
 	self.Client.StructurePlaced:Fire(player, newBlueprintData)
 	self.BlueprintChanged:Fire(player, blueprintId)
+	notifyStationTier(player, blueprint)
 
 	print("[BlueprintService] Structure placed:", blueprintId)
 	return true, blueprintId
+end
+
+-- Tier of a crafting station: 1 + the upgrades touching it, in order (BlueprintFootprint.GetStationTier)
+function BlueprintService:GetStationTier(player, blueprintId)
+	local blueprints = playerBlueprints[player]
+	local station = blueprints and blueprints[blueprintId]
+	if not station then return 1 end
+	return BlueprintFootprint.GetStationTier(station, blueprints)
 end
 
 -- Auto-fill the next available blueprint slot with the equipped block (mobile tap-to-fill).
@@ -998,6 +1057,46 @@ function BlueprintService:AutoFillBlueprintSlot(player, blueprintId, itemName)
 end
 
 --|| Client Functions ||--
+
+-- Blueprint menu GET: give the blueprint item, only for a blueprint the player can build
+function BlueprintService:GiveBlueprint(player, blueprintType)
+	if type(blueprintType) ~= "string" then
+		return false, "Invalid blueprint"
+	end
+
+	local definition = BlueprintDefinitions.Definitions[blueprintType]
+	if not definition or not definition.blocks or #definition.blocks == 0 then
+		return false, "Unknown blueprint"
+	end
+
+	if (definition.requiredRebirth or 0) > 0 then
+		return false, "This blueprint is locked"
+	end
+
+	local itemName = blueprintType .. "Blueprint"
+	local inventory = InventoryService:GetInventory(player)
+	local blueprintData = getBlueprintData(player)
+	if not ItemData.GetItem(itemName) or not inventory or not blueprintData then
+		return false, "Unknown blueprint"
+	end
+
+	if hasInventoryItem(inventory, itemName) then
+		return false, "You already have this blueprint"
+	end
+
+	if countPlacedBlueprints(blueprintData, blueprintType) >= definition.maxQuantity then
+		return false, "You already have a " .. definition.displayName
+	end
+
+	if not InventoryService:AddBlueprintItem(player, blueprintType) then
+		return false, "Inventory full"
+	end
+	return true
+end
+
+function BlueprintService.Client:GetBlueprintItem(player, blueprintType)
+	return self.Server:GiveBlueprint(player, blueprintType)
+end
 
 function BlueprintService.Client:PlaceBlueprint(player, position, blueprintType)
 	return self.Server:PlaceBlueprint(player, position, blueprintType)
@@ -1067,6 +1166,11 @@ function BlueprintService.Client:ValidateBlueprintPlacement(player, position, bl
 
 	if hasCollision(player, anchorRelative, definition) then
 		return false, "Overlapping with existing structure"
+	end
+
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	if upgradeError then
+		return false, upgradeError
 	end
 
 	return true, nil

@@ -4,6 +4,7 @@ return {
 	RawDiamond = "83572964224219",
 	StoneShard = "127976545168441",
 	Stick = "89735293415156",
+	Leather = "80302146678844",
 	IronIngot = "99489082316257",
 	SteelIngot = "78296209657201",
 	GoldIngot = "104585258578748",

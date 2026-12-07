@@ -22,6 +22,16 @@ local Ores = {
 		description = "Wooden stick used to craft tool handles",
 		modelPath = "ReplicatedStorage.Assets.Items.Stick",
 	},
+	Leather = {
+		name = "Leather",
+		displayName = "Leather",
+		type = "Ore",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Tanned cow skin, made at a Tier 2 Workbench. Used for the grip of iron tools",
+		modelPath = "ReplicatedStorage.Assets.Items.Leather",
+	},
 	IronOre = {
 		name = "IronOre",
 		displayName = "IronOre",

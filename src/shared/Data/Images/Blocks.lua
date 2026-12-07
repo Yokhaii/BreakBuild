@@ -5,5 +5,6 @@ return {
 	Log = "85290543215177",
 	SprucePlank = "76720966239527",
 	Grass = "99469407319795",
-	HalfStone = "103228872952973"
+	HalfStone = "103228872952973",
+	IronHalfBlock = "78164473911589"
 }

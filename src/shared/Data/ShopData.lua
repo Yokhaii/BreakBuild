@@ -54,20 +54,21 @@ ShopData.Prices = {
 	CookedSteak = { buyPrice = 1200, sellPrice = 60 },
 	CookedMutton = { buyPrice = 1000, sellPrice = 50 },
 	CookedChicken = { buyPrice = 800, sellPrice = 40 },
-
-	-- Blueprints
-	WorkbenchBlueprint = { buyPrice = 200 },
-	FurnaceBlueprint = { buyPrice = 400 },
-	ChestBlueprint = { buyPrice = 240 },
-
-	-- Structures
-	CompletedWorkbench = { buyPrice = 1000 },
-	CompletedFurnace = { buyPrice = 1600 },
-	CompletedChest = { buyPrice = 1000 },
 }
 
+-- Blueprints and structures (completed or not) are never bought or sold
+local NEVER_IN_SHOP = { Blueprint = true, Structure = true }
+
+local function getEntry(itemName: string)
+	local itemConfig = ItemData.GetItem(itemName)
+	if itemConfig and NEVER_IN_SHOP[itemConfig.type] then
+		return nil
+	end
+	return ShopData.Prices[itemName]
+end
+
 function ShopData.GetBuyPrice(itemName: string): number?
-	local entry = ShopData.Prices[itemName]
+	local entry = getEntry(itemName)
 	if entry then
 		return entry.buyPrice
 	end
@@ -76,7 +77,7 @@ end
 
 -- sellPrice when the entry sets one, else a tenth of the buy price
 function ShopData.GetSellPrice(itemName: string): number?
-	local entry = ShopData.Prices[itemName]
+	local entry = getEntry(itemName)
 	if entry then
 		return entry.sellPrice or math.max(1, math.floor(entry.buyPrice / 10))
 	end
@@ -87,7 +88,7 @@ function ShopData.GetShopItems(): { any }
 	local items = {}
 	for itemName, _ in pairs(ShopData.Prices) do
 		local itemConfig = ItemData.GetItem(itemName)
-		if itemConfig then
+		if itemConfig and getEntry(itemName) then
 			table.insert(items, itemConfig)
 		end
 	end

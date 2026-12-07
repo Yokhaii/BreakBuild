@@ -86,6 +86,20 @@ local Structures = {
 		blueprintType = "Driller",
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.Driller",
 	},
+
+	CompletedTanningRack = {
+		name = "CompletedTanningRack",
+		displayName = "Tanning Rack",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Tanning Rack. Place it touching your Workbench to upgrade it to Tier 2.",
+		modelPath = "Assets.Items.CompletedTanningRack",
+		isStructure = true,
+		blueprintType = "TanningRack",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.TanningRack",
+	},
 }
 
 return Structures

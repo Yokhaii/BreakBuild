@@ -17,6 +17,10 @@
 	  with the loot. The current find's progress lives on the placed blueprint
 	  (bpData.passiveProgress seconds, bpData.passiveUpdatedAt os.time()).
 	- No fuel or storage full: paused, no fuel burned. Offline time counts, up to the fuel left.
+
+	`passive.emptyOnPickup` (the Driller): once no structure of that type is placed anymore
+	(hammer, broken), the stored loot and every fuel item not started yet go back to the
+	inventory (dropped in front of the player if full), so it is empty when placed again.
 ]=]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +33,7 @@ local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 local DataService
 local InventoryService
 local BlueprintService
+local DroppedItemService
 
 local PassiveBlueprintService = Knit.CreateService({
 	Name = "PassiveBlueprintService",
@@ -194,6 +199,70 @@ local function isRunning(passive, storage): boolean
 	return #storage.Stored < passive.maxStored and (storage.FuelSeconds or 0) > 0
 end
 
+-- How many of itemName (up to quantity) fit in the inventory
+local function getFittingAmount(player: Player, itemName: string, quantity: number): number
+	local low, high = 0, quantity
+	while low < high do
+		local mid = math.ceil((low + high) / 2)
+		if InventoryService:CanAddItem(player, itemName, mid) then
+			low = mid
+		else
+			high = mid - 1
+		end
+	end
+	return low
+end
+
+-- Gives items to the player; what doesn't fit is dropped in front of them
+local function giveOrDrop(player: Player, itemName: string, quantity: number)
+	local fitting = getFittingAmount(player, itemName, quantity)
+	if fitting > 0 then
+		InventoryService:AddItem(player, itemName, fitting)
+	end
+	if quantity > fitting then
+		DroppedItemService:DropItem(player, itemName, quantity - fitting)
+	end
+end
+
+local function hasPlacedBlueprintOfType(player: Player, blueprintType: string): boolean
+	local data = DataService:GetData(player)
+	if not data or not data.Blueprints then return false end
+	for _, bpData in ipairs(data.Blueprints.PlacedBlueprints) do
+		if bpData.blueprintType == blueprintType then
+			return true
+		end
+	end
+	return false
+end
+
+-- emptyOnPickup passives with no structure placed: give back the stored loot and the fuel
+-- items not started yet (the one burning is lost, like fuel burned in the Furnace)
+local function emptyPickedUpPassives(player: Player)
+	local data = DataService:GetData(player)
+	if not data or not data.PassiveBlueprints then return end
+
+	for blueprintType, storage in pairs(data.PassiveBlueprints) do
+		local definition = BlueprintDefinitions.GetDefinition(blueprintType)
+		local passive = definition and definition.passive
+		if not passive or not passive.emptyOnPickup then continue end
+		if hasPlacedBlueprintOfType(player, blueprintType) then continue end
+
+		for _, loot in ipairs(storage.Stored) do
+			giveOrDrop(player, loot.itemName, loot.quantity)
+		end
+		storage.Stored = {}
+
+		local fuel = passive.fuel
+		if fuel and (storage.FuelSeconds or 0) > 0 then
+			local fuelItems = math.floor(storage.FuelSeconds / fuel.secondsPerItem)
+			if fuelItems > 0 then
+				giveOrDrop(player, fuel.itemName, fuelItems)
+			end
+			storage.FuelSeconds = 0
+		end
+	end
+end
+
 --|| Public Functions ||--
 
 function PassiveBlueprintService:GetState(player: Player, blueprintId: string)
@@ -307,6 +376,7 @@ function PassiveBlueprintService:KnitStart()
 	DataService = Knit.GetService("DataService")
 	InventoryService = Knit.GetService("InventoryService")
 	BlueprintService = Knit.GetService("BlueprintService")
+	DroppedItemService = Knit.GetService("DroppedItemService")
 
 	-- Catch typos in loot tables early
 	for blueprintType, definition in pairs(BlueprintDefinitions.GetAllDefinitions()) do
@@ -321,6 +391,12 @@ function PassiveBlueprintService:KnitStart()
 
 	-- A nest that just got completed or placed shows its timer right away
 	BlueprintService.BlueprintChanged:Connect(function(player, blueprintId)
+		if not BlueprintService:GetBlueprint(player, blueprintId) then
+			-- Removed (hammer, broken): a Driller gives back what it holds
+			emptyPickedUpPassives(player)
+			return
+		end
+
 		local state = self:GetState(player, blueprintId)
 		if state then
 			self.Client.StateUpdated:Fire(player, blueprintId, state)

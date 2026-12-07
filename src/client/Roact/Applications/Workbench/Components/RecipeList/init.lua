@@ -12,12 +12,28 @@ local function RecipeList(props, hooks)
 	local baseZIndex = props.ZIndex or 1
 	local selectedRecipeId = props.SelectedRecipeId
 
+	local countItem = props.CountItem
+
+	local function canCraftOnce(recipe)
+		if not countItem or not recipe.inputs then return true end
+		for _, input in ipairs(recipe.inputs) do
+			if countItem(input.itemName) < input.quantity then
+				return false
+			end
+		end
+		return true
+	end
+
 	local sortedRecipes = {}
 	for recipeId, recipe in pairs(recipes) do
-		table.insert(sortedRecipes, { id = recipeId, recipe = recipe })
+		table.insert(sortedRecipes, { id = recipeId, recipe = recipe, canCraft = canCraftOnce(recipe) })
 	end
 	table.sort(sortedRecipes, function(a, b)
-		-- Workbench recipes first, then the backpack (Inventory) ones
+		-- Recipes the player can make first
+		if a.canCraft ~= b.canCraft then
+			return a.canCraft
+		end
+		-- Then Workbench recipes before the backpack (Inventory) ones
 		local aIsBackpack = a.recipe.stationType == "Inventory"
 		local bIsBackpack = b.recipe.stationType == "Inventory"
 		if aIsBackpack ~= bIsBackpack then
@@ -26,21 +42,10 @@ local function RecipeList(props, hooks)
 		return (a.recipe.order or 999) < (b.recipe.order or 999)
 	end)
 
-	local countItem = props.CountItem
-
 	local cardElements = {}
 	for i, entry in ipairs(sortedRecipes) do
 		local isSelected = selectedRecipeId == entry.id
-
-		local canCraft = true
-		if countItem and entry.recipe.inputs then
-			for _, input in ipairs(entry.recipe.inputs) do
-				if countItem(input.itemName) < input.quantity then
-					canCraft = false
-					break
-				end
-			end
-		end
+		local canCraft = entry.canCraft
 
 		cardElements["Recipe_" .. entry.id] = Roact.createElement(RecipeCard, {
 			LayoutOrder = i,

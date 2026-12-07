@@ -19,6 +19,7 @@ local Knit = require(Packages.Knit)
 -- Data
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
+local BlueprintFootprint = require(ReplicatedStorage.Shared.Utils.BlueprintFootprint)
 local ClientBaseBlueprint = require(StarterPlayer.StarterPlayerScripts.Client.Classes.Blueprints.BaseBlueprint)
 
 -- Player
@@ -35,12 +36,14 @@ local PREVIEW_TRANSPARENCY = 0.55
 local GRID_SIZE = 2 -- Same as BuildingController (2-stud grid)
 local HIGHLIGHT_VALID_COLOR = Color3.fromRGB(100, 200, 255) -- Blue for valid
 local HIGHLIGHT_INVALID_COLOR = Color3.fromRGB(255, 80, 80) -- Red for invalid
+local HIGHLIGHT_UPGRADE_COLOR = Color3.fromRGB(90, 230, 110) -- Green: upgrade blueprint touching its station
 local DEFAULT_BLOCK_SIZE = Vector3.new(4, 4, 4) -- Default anchor block size
 
 -- Services (to be initialized)
 local BlueprintService
 local InventoryService
 local ZoneService
+local TextNotificationController
 
 -- Placement state
 local placementMode = false
@@ -52,6 +55,7 @@ local previewGlassModel = nil -- Glass copy for highlights
 local previewHighlight = nil -- Single highlight on the glass model
 local currentPosition = nil -- Position of the anchor (PrimaryPart)
 local isValidPlacement = false
+local placementError = nil -- Why the current position is refused, shown on click (upgrades only)
 
 -- Structure placement state (for completed blueprints)
 local isStructurePlacement = false -- true when placing a completed structure, false for blueprint
@@ -379,6 +383,25 @@ local function computeBlueprintPosition(screenX: number, screenY: number): (Vect
 	clampedPosition = snapToGridForBlockSize(clampedPosition, anchorBlockSize)
 
 	local isValid = areAllBlocksWithinBounds(clampedPosition, currentDefinition, areaOrigin)
+	placementError = nil
+
+	-- Same checks as the server: no overlap, and upgrades must touch their station
+	local anchorRelative = clampedPosition - areaOrigin
+	if isValid then
+		for _, blueprint in pairs(activeBlueprints) do
+			if blueprint.Definition and BlueprintFootprint.Overlaps(currentDefinition, anchorRelative, blueprint.Definition, blueprint.RelativePosition) then
+				isValid = false
+				break
+			end
+		end
+	end
+	if isValid and currentDefinition.upgrade
+		and not BlueprintFootprint.FindUpgradeTarget(currentDefinition, anchorRelative, activeBlueprints)
+	then
+		isValid = false
+		placementError = "Place it touching your " .. currentDefinition.upgrade.stationType
+	end
+
 	return clampedPosition, isValid
 end
 
@@ -398,7 +421,8 @@ local function applyBlueprintPreviewPosition(position: Vector3, isValid: boolean
 	end
 
 	if previewHighlight then
-		local targetColor = isValid and HIGHLIGHT_VALID_COLOR or HIGHLIGHT_INVALID_COLOR
+		local validColor = currentDefinition and currentDefinition.upgrade and HIGHLIGHT_UPGRADE_COLOR or HIGHLIGHT_VALID_COLOR
+		local targetColor = isValid and validColor or HIGHLIGHT_INVALID_COLOR
 		previewHighlight.OutlineColor = targetColor
 		previewHighlight.FillColor = targetColor
 	end
@@ -541,6 +565,7 @@ local function stopPlacementMode()
 	currentDefinition = nil
 	currentPosition = nil
 	isValidPlacement = false
+	placementError = nil
 	anchorBlockSize = DEFAULT_BLOCK_SIZE
 	isStructurePlacement = false
 	currentStructureItemName = nil
@@ -623,6 +648,9 @@ local function onMouseClick()
 	end
 
 	if not isValidPlacement then
+		if placementError then
+			TextNotificationController:Show(placementError, HIGHLIGHT_INVALID_COLOR)
+		end
 		warn("[BlueprintPlacementController] Invalid placement position")
 		return
 	end
@@ -729,9 +757,12 @@ local function onInputEnded(input, gameProcessed)
 			local screenX = input.Position.X
 			local screenY = input.Position.Y
 			local moved = touchStartPosition and (Vector2.new(screenX, screenY) - touchStartPosition).Magnitude or 0
-			if moved < MOBILE_TAP_THRESHOLD and isValidPlacement then
-				onMouseClick()
-				hideMobilePreview()
+			if moved < MOBILE_TAP_THRESHOLD then
+				local wasValid = isValidPlacement
+				onMouseClick() -- an invalid tap only shows why
+				if wasValid then
+					hideMobilePreview()
+				end
 			end
 		end
 		isDragging = false
@@ -944,6 +975,7 @@ function BlueprintPlacementController:KnitStart()
 	BlueprintService = Knit.GetService("BlueprintService")
 	InventoryService = Knit.GetService("InventoryService")
 	ZoneService = Knit.GetService("ZoneService")
+	TextNotificationController = Knit.GetController("TextNotificationController")
 
 	-- Listen for zone assignment
 	ZoneService.ZoneAssigned:Connect(function(name)
@@ -969,6 +1001,9 @@ function BlueprintPlacementController:KnitStart()
 	BlueprintService.BlueprintItemDeposited:Connect(onBlueprintItemDeposited)
 	BlueprintService.BlueprintCompleted:Connect(onBlueprintCompleted)
 	BlueprintService.StructurePlaced:Connect(onBlueprintPlaced) -- Structure uses same handler
+	BlueprintService.StationUpgraded:Connect(function(stationName, tier)
+		TextNotificationController:Show(string.format("%s upgraded to Tier %d!", stationName, tier), HIGHLIGHT_UPGRADE_COLOR)
+	end)
 
 	-- Structure names only show while the player is in the BuildingArea
 	Knit.GetController("BuildingController").BuildingAreaChanged:Connect(function()

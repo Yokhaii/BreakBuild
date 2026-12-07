@@ -73,14 +73,14 @@ local function BlueprintApplication(_, hooks)
 			return
 		end
 
-		local itemName = selectedBlueprint.Name .. "Blueprint"
-		local InventoryService = Knit.GetService("InventoryService")
-		InventoryService:AddItem(itemName, 1)
-			:andThen(function(success)
+		local blueprintType = selectedBlueprint.Name
+		local BlueprintService = Knit.GetService("BlueprintService")
+		BlueprintService:GetBlueprintItem(blueprintType)
+			:andThen(function(success, reason)
 				if success then
-					print("Blueprint item added to inventory:", itemName)
+					print("Blueprint item added to inventory:", blueprintType .. "Blueprint")
 				else
-					warn("Failed to add blueprint item to inventory")
+					Knit.GetController("TextNotificationController"):Show(reason or "Can't get this blueprint", Color3.fromRGB(255, 80, 80))
 				end
 			end)
 			:catch(function(err)

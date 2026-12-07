@@ -504,6 +504,10 @@ FUEL (passive.fuel, the Driller):
     PassiveBlueprints[blueprintType].FuelSeconds (with the loot, kept on pickup); the current
     find's progress lives on the placed blueprint (passiveProgress + passiveUpdatedAt).
     Offline time counts, up to the fuel left. Full storage = paused, no fuel burned.
+  - passive.emptyOnPickup (Driller): when no structure of that type is placed anymore
+    (hammer, broken), BlueprintChanged -> emptyPickedUpPassives gives back the stored finds
+    and floor(FuelSeconds / secondsPerItem) fuel items (the one burning is lost), dropped in
+    front of the player if the inventory is full. Placed again, it starts empty.
   - Holding the fuel item, a click on the completed structure -> PassiveBlueprintService:AddFuel
     (ONE per click, refused at maxItems). Any other click collects. ControlHints "Add Coal".
   - State adds isRunning + fuel = { itemName, quantity, maxQuantity, secondsLeft }.
@@ -619,6 +623,50 @@ when every block slot is correct AND every item is in (shared IsComplete).
     ghost (getBlueprintModelFilledBy).
   - The ghost's requirements billboard and the Blueprint menu Materials list
     the items after the blocks ("Feather 3/10").
+
+================================================================================
+20. FOOTPRINT AND UPGRADE BLUEPRINTS
+================================================================================
+
+src/shared/Utils/BlueprintFootprint.lua is the one place that says where a blueprint
+sits, used by the placement preview (client) and BlueprintService (server):
+  - GetBlockBoxes / GetAABB: each block at its real size (SprucePlank 2x2x2, Stone 4x4x4)
+  - Overlaps: AABB overlap, touching faces don't count (server hasCollision, and the
+    preview turns red on overlap)
+  - AreTouching: a block of A shares a face with a block of B
+  - FindUpgradeTarget(definition, anchorRelative, blueprints): the ONE completed station
+    an upgrade blueprint touches, or nil
+
+UPGRADE BLUEPRINT (TanningRack): `upgrade = { stationType = "Workbench", tier = 2 }`.
+  - It can only be placed touching a completed station of that type: the preview is
+    GREEN there (HIGHLIGHT_UPGRADE_COLOR) and RED elsewhere; clicking a red spot shows
+    "Place it touching your Workbench". PlaceBlueprint / PlaceStructure refuse it too
+    ("Must touch your Workbench").
+  - Applying the tier to the station is not built yet (see todo/station-upgrades-todo.md).
+
+TANNING RACK MODEL (3DModel/tanningrack_blueprint.blend, asset TanningRack_Blueprint):
+  - Completed model: invisible anchor "SprucePlank_Block" (PrimaryPart, bottom of the left
+    post) + BillboardAttach (4, 8.5, 0), 11 MeshParts TanningRack_<Part>. Frame wood
+    (Wood/WoodDark) has structure studs (UV cube 3.0), details (Hide, Spots, Rope, Iron,
+    Blade, ToolWood, Bucket, MalletHandle, Liquid) smaller studs (UV cube 1.0).
+  - Part.Color = Blender linear color converted to sRGB (same as the Driller).
+  - Assets.Items.CompletedTanningRack = the same model at scale 0.16, unanchored, welded
+    to the anchor (like CompletedDriller). Icon: exports/icons/TanningRack_icon.png.
+
+================================================================================
+21. GETTING BLUEPRINTS, LIMITS (rules)
+================================================================================
+
+  - Blueprint and Structure items are NEVER in the shop (bought or sold) and NEVER
+    dropable. ShopData refuses both types even if a price entry is added
+    (NEVER_IN_SHOP); every blueprint/structure item has dropable = false.
+  - The Blueprint menu GET calls BlueprintService:GetBlueprintItem(blueprintType) ->
+    GiveBlueprint: only a defined, placeable (blocks > 0), unlocked (requiredRebirth 0)
+    blueprint, refused when the player already holds that blueprint item or already
+    has maxQuantity placed ("You already have a Workbench"). The client shows the reason.
+    There is no open client AddItem remote (only the dev-only AddItemAdmin).
+  - maxQuantity counts placed ghosts + completed structures and is checked by
+    PlaceBlueprint AND PlaceStructure (placing a structure item).
 
 ================================================================================
 END OF DOCUMENT

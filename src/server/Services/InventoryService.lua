@@ -1070,10 +1070,6 @@ local DEV_USER_IDS = {
 	[9741741191] = true, -- Crash
 }
 
-function InventoryService.Client:AddItem(player: Player, itemName: string, quantity: number)
-	return self.Server:AddItem(player, itemName, quantity or 1)
-end
-
 function InventoryService.Client:AddItemAdmin(player: Player, itemName: string, quantity: number)
 	if not RunService:IsStudio() and not DEV_USER_IDS[player.UserId] then
 		return false

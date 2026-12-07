@@ -36,17 +36,24 @@ local CRAFTS_INVENTORY_RECIPES = {
 	Workbench = true,
 }
 
--- Whether a station can craft this recipe (its own, or a backpack recipe at the Workbench)
-function Recipes.CanCraftAt(recipe, stationType: string): boolean
-	return recipe.stationType == stationType
-		or (recipe.stationType == "Inventory" and CRAFTS_INVENTORY_RECIPES[stationType] == true)
+-- Station tier a recipe needs (recipe.requiredTier, 1 when not set)
+function Recipes.GetRequiredTier(recipe): number
+	return recipe.requiredTier or 1
 end
 
--- Every recipe a station's crafting UI shows
-function Recipes.GetRecipesUsableAt(stationType: string)
+-- Whether a station can craft this recipe (its own, or a backpack recipe at the Workbench).
+-- stationTier: the station's tier; nil = ignore tiers
+function Recipes.CanCraftAt(recipe, stationType: string, stationTier: number?): boolean
+	local atStation = recipe.stationType == stationType
+		or (recipe.stationType == "Inventory" and CRAFTS_INVENTORY_RECIPES[stationType] == true)
+	return atStation and (stationTier == nil or Recipes.GetRequiredTier(recipe) <= stationTier)
+end
+
+-- Every recipe a station's crafting UI shows (lower tiers included)
+function Recipes.GetRecipesUsableAt(stationType: string, stationTier: number?)
 	local results = {}
 	for id, recipe in pairs(Recipes.All) do
-		if Recipes.CanCraftAt(recipe, stationType) then
+		if Recipes.CanCraftAt(recipe, stationType, stationTier) then
 			results[id] = recipe
 		end
 	end

@@ -74,6 +74,7 @@ local Driller = {
 	passive = {
 		interval = 180, -- seconds of drilling per find
 		maxStored = 50, -- finds waiting in the Driller before it stops
+		emptyOnPickup = true, -- picked up / broken: gives back its finds and unburned fuel
 		-- Held fuel item put in by clicking the completed Driller, one per click
 		fuel = {
 			itemName = "Coal",

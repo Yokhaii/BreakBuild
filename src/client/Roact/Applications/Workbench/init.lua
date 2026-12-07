@@ -1,10 +1,11 @@
 --[=[
 	Workbench Application
 	Pool-based drag-and-drop crafting system.
-	Players drag items into 2 pool slots, recipe auto-matches.
+	Players drag items into the pool slots (2 at Tier 1, 3 from Tier 2, Config.IngredientSlotsByTier),
+	recipe auto-matches. The recipe list only has the recipes the station tier allows.
 	Recipe cards fill the pool around what is already in it: matching items stay, the others go
-	back to the inventory, missing ones are taken (PoolFill.Arrange). Removing one item leaves
-	the others.
+	back to the inventory, missing ones are taken (PoolFill.Arrange). Clicking the recipe the pool
+	already matches adds one more set. Removing one item leaves the others.
 	While the station crafts (StationStates, see StationCraft) the slots show the ingredients left
 	and are locked, a Cancel button replaces Craft, and results pile up in the output slot:
 	the player clicks it to take them.
@@ -35,13 +36,23 @@ local PoolFill = require(Client.Modules.CraftingUtils.PoolFill)
 local StationCraft = require(Client.Modules.CraftingUtils.StationCraft)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 
 local Store = require(Client.Rodux.Store)
 local CraftingPoolActions = require(Client.Rodux.Actions.CraftingPoolActions)
 
 local RecipeList = require(script.Components.RecipeList)
+local RecipeFilter = require(script.Components.RecipeFilter)
 
 local Config = require(script.Config)
+
+-- Filter button a recipe belongs to: "Default" for the backpack recipes, else its tier
+local function getFilterKey(recipe)
+	if recipe.stationType == "Inventory" then
+		return "Default"
+	end
+	return Recipes.GetRequiredTier(recipe)
+end
 
 local function WorkbenchApplication(props, hooks)
 	local onHoverStart = props.OnHoverStart
@@ -62,6 +73,7 @@ local function WorkbenchApplication(props, hooks)
 	local pool = craftingPoolState.Pool or {}
 
 	local selectedRecipeId, setSelectedRecipeId = hooks.useState(nil)
+	local activeFilter, setActiveFilter = hooks.useState(nil) -- one filter key at a time, nil = all recipes
 	local craftProgress, setCraftProgress = hooks.useState(0)
 
 	local activeSession = craftingState.ActiveSession
@@ -69,26 +81,89 @@ local function WorkbenchApplication(props, hooks)
 	local stationState = activeSession and craftingState.StationStates[activeSession.blueprintId]
 	local isCrafting = stationState ~= nil and stationState.craft ~= nil
 	local recipes = activeSession and activeSession.recipes or {}
+	local tier = activeSession and activeSession.tier or 1
 
-	local slot1Ref = hooks.useValue(Roact.createRef())
-	local slot2Ref = hooks.useValue(Roact.createRef())
+	-- Recipe filters: Default, then one per tier that has recipes here
+	local filterKeys, hasFilter = {}, {}
+	for _, recipe in pairs(recipes) do
+		local key = getFilterKey(recipe)
+		if not hasFilter[key] then
+			hasFilter[key] = true
+			table.insert(filterKeys, key)
+		end
+	end
+	table.sort(filterKeys, function(a, b)
+		if a == "Default" or b == "Default" then
+			return a == "Default" and b ~= "Default"
+		end
+		return a < b
+	end)
+
+	local shownRecipes = recipes
+	if activeFilter ~= nil then
+		shownRecipes = {}
+		for recipeId, recipe in pairs(recipes) do
+			if getFilterKey(recipe) == activeFilter then
+				shownRecipes[recipeId] = recipe
+			end
+		end
+	end
+
+	-- Selecting a filter replaces the previous one; clicking the selected one clears it
+	local function onToggleFilter(key)
+		setActiveFilter(activeFilter ~= key and key or nil)
+	end
+
+	-- Slot contents: the ingredients left to process while crafting (locked), otherwise the pool
+	local slotEntries = {}
+	if isCrafting then
+		slotEntries = StationCraft.GetRemainingIngredients(stationState)
+	else
+		local aggregatedPool = {}
+		for _, entry in ipairs(pool) do
+			if aggregatedPool[entry.itemName] then
+				aggregatedPool[entry.itemName].quantity += entry.quantity
+			else
+				aggregatedPool[entry.itemName] = { itemName = entry.itemName, quantity = entry.quantity }
+				table.insert(slotEntries, aggregatedPool[entry.itemName])
+			end
+		end
+	end
+
+	-- One slot per ingredient the tier allows; never hide a pool item
+	local slotCount = math.min(
+		math.max(Config.IngredientSlotsByTier[tier] or Config.IngredientSlotsByTier[1], #slotEntries),
+		Config.MaxInputSlots
+	)
+
+	local slotRefs = hooks.useValue(nil)
+	if not slotRefs.value then
+		slotRefs.value = {}
+		for index = 1, Config.MaxInputSlots do
+			slotRefs.value[index] = Roact.createRef()
+		end
+	end
 
 	-- Register drop zones. While crafting, drops are ignored (the item stays in the inventory).
 	hooks.useEffect(function()
-		local frame1 = slot1Ref.value:getValue()
-		local frame2 = slot2Ref.value:getValue()
 		local InventoryController = Knit.GetController("InventoryController")
 		if not InventoryController then return end
 
 		local ignoreDrop = isCrafting and function() end or nil
-		local cleanup1 = frame1 and InventoryController:RegisterDropZone("workbench_slot1", "craft_pool", frame1, ignoreDrop) or nil
-		local cleanup2 = frame2 and InventoryController:RegisterDropZone("workbench_slot2", "craft_pool", frame2, ignoreDrop) or nil
+		local cleanups = {}
+		for index = 1, slotCount do
+			local frame = slotRefs.value[index]:getValue()
+			if frame then
+				table.insert(cleanups, InventoryController:RegisterDropZone("workbench_slot" .. index, "craft_pool", frame, ignoreDrop))
+			end
+		end
 
 		return function()
-			if cleanup1 then cleanup1() end
-			if cleanup2 then cleanup2() end
+			for _, cleanup in ipairs(cleanups) do
+				cleanup()
+			end
 		end
-	end, { isCrafting })
+	end, { isCrafting, slotCount })
 
 	-- NOTE: Pool restoration on unmount is handled by InventoryController:CloseBackpack()
 	-- We don't restore here to avoid double-restoration race condition
@@ -113,18 +188,6 @@ local function WorkbenchApplication(props, hooks)
 	local matchedRecipe, maxCraftCount = RecipeMatcher.MatchRecipe(pool, recipes, selectedRecipeId)
 	local actualCraftCount = matchedRecipe and maxCraftCount or 1
 
-	-- Aggregate pool items for display (maintain insertion order)
-	local aggregated = {}
-	local aggregatedOrder = {}
-	for _, entry in ipairs(pool) do
-		if aggregated[entry.itemName] then
-			aggregated[entry.itemName] = aggregated[entry.itemName] + entry.quantity
-		else
-			aggregated[entry.itemName] = entry.quantity
-			table.insert(aggregatedOrder, entry.itemName)
-		end
-	end
-
 	local function countItem(itemName)
 		local total = 0
 		for _, item in pairs(inventoryState.Backpack or {}) do
@@ -137,6 +200,12 @@ local function WorkbenchApplication(props, hooks)
 				total = total + (item.quantity or 1)
 			end
 		end
+		-- Items already put in the input slots are still the player's
+		for _, entry in ipairs(pool) do
+			if entry.itemName == itemName then
+				total = total + entry.quantity
+			end
+		end
 		return total
 	end
 
@@ -144,9 +213,18 @@ local function WorkbenchApplication(props, hooks)
 		local recipe = recipes[recipeId]
 		if not recipe or isCrafting then return end
 
-		-- Keep what the pool has for this recipe, put the rest back, take the missing ingredients
+		-- Clicking the recipe the pool already matches adds one more set. Any other click keeps
+		-- what the pool has for this recipe, puts the rest back and takes the missing ingredients.
+		local sets
+		if matchedRecipe ~= nil and matchedRecipe.id == recipeId then
+			sets = actualCraftCount + 1
+			if sets > Config.MaxCraftCount or not PoolFill.CanFill(recipe, sets) then return end
+		else
+			sets = PoolFill.GetSetsToFill(recipe)
+		end
+
 		setSelectedRecipeId(recipeId)
-		PoolFill.Arrange(recipe, PoolFill.GetSetsToFill(recipe))
+		PoolFill.Arrange(recipe, sets)
 	end
 
 	local function onCollect()
@@ -184,7 +262,7 @@ local function WorkbenchApplication(props, hooks)
 	local topPanelChildren = {}
 
 	topPanelChildren.Title = Roact.createElement(FancyText, {
-		Text = Config.TitleText,
+		Text = tier > 1 and string.format(Config.TierTitleFormat, Config.TitleText, tier) or Config.TitleText,
 		AnchorPoint = Config.TitleAnchorPoint,
 		Position = Config.TitlePosition,
 		Size = Config.TitleSize,
@@ -203,129 +281,62 @@ local function WorkbenchApplication(props, hooks)
 		}),
 	}
 
-	-- Slot contents: the ingredients left to process while crafting (locked), otherwise the pool
-	local slotEntries = {}
-	if isCrafting then
-		slotEntries = StationCraft.GetRemainingIngredients(stationState)
-	else
-		for _, itemName in ipairs(aggregatedOrder) do
-			table.insert(slotEntries, { itemName = itemName, quantity = aggregated[itemName] })
+	local function createInputSlot(index)
+		local entry = slotEntries[index]
+		local children = {
+			DropZoneOverlay = Roact.createElement("Frame", {
+				Name = "DropZoneOverlay",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 15,
+				[Roact.Ref] = slotRefs.value[index],
+			}),
+			UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
+				AspectRatio = 1,
+			}),
+		}
+
+		if entry then
+			local itemConfig = ItemData.GetItem(entry.itemName)
+			children.Slot = Roact.createElement(ItemSlot, {
+				Size = UDim2.fromScale(1, 1),
+				Position = UDim2.fromScale(0.5, 0.5),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Image = Images[entry.itemName] or "",
+				ItemName = itemConfig and (itemConfig.displayName or itemConfig.name) or entry.itemName,
+				Quantity = entry.quantity,
+				OnHoverStart = onHoverStart,
+				OnHoverEnd = onHoverEnd,
+				ZIndex = 12,
+			})
+			children.RemoveButton = not isCrafting and Roact.createElement(CloseButton, {
+				Position = UDim2.fromScale(0.95, 0.05),
+				AnchorPoint = Vector2.new(1, 0),
+				Size = UDim2.fromScale(0.3, 0.3),
+				ZIndex = 17,
+				OnClick = makeCloseHandler(entry.itemName),
+			}) or nil
+		else
+			children.Slot = Roact.createElement(ItemSlot, {
+				Size = UDim2.fromScale(1, 1),
+				Position = UDim2.fromScale(0.5, 0.5),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				ZIndex = 12,
+			})
 		end
+
+		return Roact.createElement("Frame", {
+			Name = "InputSlotContainer" .. index,
+			Size = Config.SlotSize,
+			BackgroundTransparency = 1,
+			ZIndex = 12,
+			LayoutOrder = index,
+		}, children)
 	end
 
-	-- Build input slot 1
-	local slot1Children = {}
-	slot1Children.DropZoneOverlay = Roact.createElement("Frame", {
-		Name = "DropZoneOverlay",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 15,
-		[Roact.Ref] = slot1Ref.value,
-	})
-	slot1Children.UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
-		AspectRatio = 1,
-	})
-
-	local slot1ItemName = slotEntries[1] and slotEntries[1].itemName
-	if slot1ItemName then
-		local itemConfig = ItemData.GetItem(slot1ItemName)
-		local image = Images[slot1ItemName] or ""
-		local displayName = itemConfig and (itemConfig.displayName or itemConfig.name) or slot1ItemName
-
-		slot1Children.Slot = Roact.createElement(ItemSlot, {
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Image = image,
-			ItemName = displayName,
-			Quantity = slotEntries[1].quantity,
-			OnHoverStart = onHoverStart,
-			OnHoverEnd = onHoverEnd,
-			ZIndex = 12,
-		})
-		slot1Children.RemoveButton = not isCrafting and Roact.createElement(CloseButton, {
-			Position = UDim2.fromScale(0.95, 0.05),
-			AnchorPoint = Vector2.new(1, 0),
-			Size = UDim2.fromScale(0.3, 0.3),
-			ZIndex = 17,
-			OnClick = makeCloseHandler(slot1ItemName),
-		}) or nil
-	else
-		slot1Children.Slot = Roact.createElement(ItemSlot, {
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Image = nil,
-			ItemName = nil,
-			Quantity = nil,
-			ZIndex = 12,
-		})
+	for index = 1, slotCount do
+		craftingAreaChildren["InputSlot" .. index] = createInputSlot(index)
 	end
-
-	craftingAreaChildren.InputSlot1 = Roact.createElement("Frame", {
-		Name = "InputSlotContainer1",
-		Size = Config.SlotSize,
-		BackgroundTransparency = 1,
-		ZIndex = 12,
-		LayoutOrder = 1,
-	}, slot1Children)
-
-	-- Build input slot 2
-	local slot2Children = {}
-	slot2Children.DropZoneOverlay = Roact.createElement("Frame", {
-		Name = "DropZoneOverlay",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 15,
-		[Roact.Ref] = slot2Ref.value,
-	})
-	slot2Children.UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
-		AspectRatio = 1,
-	})
-
-	local slot2ItemName = slotEntries[2] and slotEntries[2].itemName
-	if slot2ItemName then
-		local itemConfig = ItemData.GetItem(slot2ItemName)
-		local image = Images[slot2ItemName] or ""
-		local displayName = itemConfig and (itemConfig.displayName or itemConfig.name) or slot2ItemName
-
-		slot2Children.Slot = Roact.createElement(ItemSlot, {
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Image = image,
-			ItemName = displayName,
-			Quantity = slotEntries[2].quantity,
-			OnHoverStart = onHoverStart,
-			OnHoverEnd = onHoverEnd,
-			ZIndex = 12,
-		})
-		slot2Children.RemoveButton = not isCrafting and Roact.createElement(CloseButton, {
-			Position = UDim2.fromScale(0.95, 0.05),
-			AnchorPoint = Vector2.new(1, 0),
-			Size = UDim2.fromScale(0.3, 0.3),
-			ZIndex = 17,
-			OnClick = makeCloseHandler(slot2ItemName),
-		}) or nil
-	else
-		slot2Children.Slot = Roact.createElement(ItemSlot, {
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Image = nil,
-			ItemName = nil,
-			Quantity = nil,
-			ZIndex = 12,
-		})
-	end
-
-	craftingAreaChildren.InputSlot2 = Roact.createElement("Frame", {
-		Name = "InputSlotContainer2",
-		Size = Config.SlotSize,
-		BackgroundTransparency = 1,
-		ZIndex = 12,
-		LayoutOrder = 2,
-	}, slot2Children)
 
 	craftingAreaChildren.Arrow = Roact.createElement("TextLabel", {
 		Size = Config.ArrowSize,
@@ -334,7 +345,7 @@ local function WorkbenchApplication(props, hooks)
 		TextColor3 = Config.ArrowColor,
 		TextScaled = true,
 		FontFace = Config.ArrowFont,
-		LayoutOrder = 3,
+		LayoutOrder = Config.MaxInputSlots + 1,
 		ZIndex = 12,
 	})
 
@@ -353,7 +364,7 @@ local function WorkbenchApplication(props, hooks)
 		Size = Config.SlotSize,
 		BackgroundTransparency = 1,
 		ZIndex = 12,
-		LayoutOrder = 4,
+		LayoutOrder = Config.MaxInputSlots + 2,
 		[Roact.Ref] = TutorialTargets.Ref("WorkbenchOutputSlot"),
 	}, {
 		UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
@@ -480,9 +491,18 @@ local function WorkbenchApplication(props, hooks)
 			Title = "Recipes",
 			ZIndex = 11,
 		}, {
+			RecipeFilter = Roact.createElement(RecipeFilter, {
+				Size = Config.RecipeFilterSize,
+				Position = Config.RecipeFilterPosition,
+				Filters = filterKeys,
+				Active = activeFilter,
+				OnToggle = onToggleFilter,
+				ZIndex = 12,
+			}),
 			RecipeList = Roact.createElement(RecipeList, {
-				Size = UDim2.fromScale(1, 1),
-				Recipes = recipes,
+				Size = Config.RecipeListSize,
+				Position = Config.RecipeListPosition,
+				Recipes = shownRecipes,
 				OnRecipeSelect = onRecipeSelect,
 				OnRemove = nil,
 				SelectedRecipeId = matchedRecipe and matchedRecipe.id or nil,

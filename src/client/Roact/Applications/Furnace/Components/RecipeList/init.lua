@@ -1,9 +1,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Roact = require(ReplicatedStorage.Packages.Roact)
 local RoactHooks = require(ReplicatedStorage.Packages.Hooks)
 
-local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local PoolFill = require(StarterPlayer.StarterPlayerScripts.Client.Modules.CraftingUtils.PoolFill)
 
 local RecipeCard = require(script.Parent.RecipeCard)
 
@@ -14,42 +15,41 @@ local function RecipeList(props, hooks)
 	local baseZIndex = props.ZIndex or 1
 	local selectedRecipeId = props.SelectedRecipeId
 
+	local countItem = props.CountItem
+	local stationFuel = props.StationFuel
+
+	-- Ingredients from the inventory + pool; fuel from the Furnace's fuel slot, topped up from
+	-- the inventory (one fuel type per craft, like the server)
+	local function canCraftOnce(recipe)
+		if not countItem or not recipe.inputs then return true end
+		for _, input in ipairs(recipe.inputs) do
+			if input.fuelTier then
+				if not PoolFill.CanFuel(input.fuelTier, input.quantity, stationFuel) then
+					return false
+				end
+			elseif countItem(input.itemName) < input.quantity then
+				return false
+			end
+		end
+		return true
+	end
+
 	local sortedRecipes = {}
 	for recipeId, recipe in pairs(recipes) do
-		table.insert(sortedRecipes, { id = recipeId, recipe = recipe })
+		table.insert(sortedRecipes, { id = recipeId, recipe = recipe, canCraft = canCraftOnce(recipe) })
 	end
 	table.sort(sortedRecipes, function(a, b)
+		-- Recipes the player can make first, then the usual order
+		if a.canCraft ~= b.canCraft then
+			return a.canCraft
+		end
 		return (a.recipe.order or 999) < (b.recipe.order or 999)
 	end)
-
-	local countItem = props.CountItem
 
 	local cardElements = {}
 	for i, entry in ipairs(sortedRecipes) do
 		local isSelected = selectedRecipeId == entry.id
-
-		local canCraft = true
-		if countItem and entry.recipe.inputs then
-			for _, input in ipairs(entry.recipe.inputs) do
-				if input.fuelTier then
-					local fuels = ItemData.GetFuelsByTier(input.fuelTier)
-					local fuelTotal = 0
-					for _, fuel in ipairs(fuels) do
-						local multiplier = math.floor(fuel.fuelValue / input.fuelTier)
-						fuelTotal = fuelTotal + (countItem(fuel.name) * multiplier)
-					end
-					if fuelTotal < input.quantity then
-						canCraft = false
-						break
-					end
-				else
-					if countItem(input.itemName) < input.quantity then
-						canCraft = false
-						break
-					end
-				end
-			end
-		end
+		local canCraft = entry.canCraft
 
 		cardElements["Recipe_" .. entry.id] = Roact.createElement(RecipeCard, {
 			LayoutOrder = i,

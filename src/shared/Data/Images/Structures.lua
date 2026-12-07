@@ -5,4 +5,5 @@ return {
 	CompletedBirdNest = "113462678966818",
 	CompletedCropField = "92204017699849",
 	CompletedDriller = "108061547732887",
+	CompletedTanningRack = "119864659824191",
 }

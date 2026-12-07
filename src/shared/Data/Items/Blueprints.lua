@@ -80,6 +80,19 @@ local Blueprints = {
 		isBlueprintTool = true,
 		blueprintType = "Driller",
 	},
+
+	TanningRackBlueprint = {
+		name = "TanningRackBlueprint",
+		displayName = "Tanning Rack Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building a Tanning Rack",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "TanningRack",
+	},
 }
 
 return Blueprints

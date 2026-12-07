@@ -102,14 +102,37 @@ RECIPE CLICKS (Workbench + Furnace, Modules/CraftingUtils/PoolFill):
   (6 IronOre -> 2 IronIngot), lowered until the inventory can complete them.
   Furnace: then tops up the fuel slot (PoolFill.PlanFuel: the slot's fuel if it can cover it,
   else the cheapest fuel that covers it alone, the old one swapped out). Clicking the recipe the
-  pool already matches adds one more set (Furnace only), if the ingredients and fuel exist.
+  pool already matches adds one more set (Furnace and Workbench, up to 99), if the ingredients
+  (and the Furnace's fuel) exist.
   Removing one item (X) takes only that item out of the pool.
+
+RECIPE LIST ORDER (Workbench + Furnace RecipeList):
+  Recipes the player can make once come first, the others after (greyed, IsLocked); each group
+  keeps its usual order (Workbench: station recipes, then backpack ones; then recipe.order).
+  "Can make" counts the inventory + the pool (items put in the slots stay the player's), and for
+  Furnace fuel PoolFill.CanFuel (fuel slot + inventory, one fuel type like the server).
 
 POOL vs INVENTORY (Modules/Synchronization/Inventory):
   The pool is client-only (the server still has its items). The inventory shown is ALWAYS the
   last server inventory minus the pool, recomputed on every InventoryUpdated and pool change:
   items leaving the pool reappear, server updates never duplicate pool items. After a craft the
   pool is emptied when the server answers (CraftingController), not before.
+
+STATION TIERS (requiredTier):
+  A recipe can set requiredTier (default 1). The station tier comes from
+  BlueprintService:GetStationTier (BlueprintFootprint.GetStationTier): 1 + every upgrade
+  blueprint (definition.upgrade, completed) touching the station, in order. It is computed,
+  not saved: removing the upgrade or moving the station drops it back to Tier 1.
+  - StartSession sends only the recipes the tier allows (lower tiers included) + `tier`
+  - CraftItem re-checks the tier ("Needs a Tier 2 Workbench")
+  - Recipes.CanCraftAt(recipe, stationType, tier?) / GetRecipesUsableAt(stationType, tier?):
+    tier nil = ignore tiers
+  - UI: activeSession.tier -> Config.IngredientSlotsByTier (Workbench {2, 3, 3, 3},
+    Furnace {1, 2, 3, 3}); the Workbench title reads "Workbench · Tier 2"
+  - Workbench recipe filters (Components/RecipeFilter): toggle buttons above the list,
+    "Default" (backpack/Inventory recipes) + "Tier N" for each tier that has recipes here.
+    ONE selected at a time (selecting another replaces it, clicking the selected one clears
+    it); none selected = every recipe. Local UI state, resets on reopen.
 
 RECIPE LOOKUP:
   Recipes.GetRecipe(recipeId)               -- Single recipe by ID
@@ -123,7 +146,9 @@ RECIPE LOOKUP:
 WORKBENCH (stationType = "Workbench"):
   Wooden tier (3s):  3 SprucePlank + 2 Stick → 1 WoodenPickaxe/Axe/Shovel/Sword
   Stone tier (10s):  3 StoneShard + 2 Stick → 1 StonePickaxe/Axe/Shovel/Sword
-  Iron tier (5s):    3 IronIngot + 2 Stick → 1 IronPickaxe/Axe/Shovel/Sword
+  --- Tier 2 (Tanning Rack touching the Workbench, requiredTier = 2) ---
+  Leather (5s):      2 CowSkin → 1 Leather
+  Iron tier (5s):    3 IronIngot + 2 Stick + 2 Leather → 1 IronPickaxe/Axe/Shovel/Sword
 
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot

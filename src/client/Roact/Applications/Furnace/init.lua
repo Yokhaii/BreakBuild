@@ -211,6 +211,12 @@ local function FurnaceApplication(props, hooks)
 				total = total + (item.quantity or 1)
 			end
 		end
+		-- Items already put in the input slots are still the player's
+		for _, entry in ipairs(pool) do
+			if entry.itemName == itemName then
+				total = total + entry.quantity
+			end
+		end
 		return total
 	end
 
@@ -598,6 +604,7 @@ local function FurnaceApplication(props, hooks)
 				OnRemove = nil,
 				SelectedRecipeId = matchedRecipe and matchedRecipe.id or nil,
 				CountItem = countItem,
+				StationFuel = stationFuel,
 				ZIndex = 12,
 			}),
 		}),

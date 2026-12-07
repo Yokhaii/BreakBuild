@@ -153,6 +153,7 @@ BLOCKS:
 
 ORES:
   StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
+  Leather (crafted: 2 CowSkin at a Tier 2 Workbench; 3DModel/leather.blend)
   All stackable (max 64)
 
 TOOLS (Breaking):

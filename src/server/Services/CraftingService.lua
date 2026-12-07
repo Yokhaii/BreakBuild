@@ -531,7 +531,8 @@ function CraftingService:StartSession(player: Player, blueprintId: string)
 	end
 
 	local stationType = blueprint.BlueprintType
-	local recipes = Recipes.GetRecipesUsableAt(stationType)
+	local tier = BlueprintService:GetStationTier(player, blueprintId)
+	local recipes = Recipes.GetRecipesUsableAt(stationType, tier)
 
 	sessions[player] = {
 		blueprintId = blueprintId,
@@ -542,7 +543,7 @@ function CraftingService:StartSession(player: Player, blueprintId: string)
 	updateStation(self, player, blueprintId)
 
 	self.Client.SessionStarted:Fire(player, recipes)
-	return { success = true, stationType = stationType, recipes = recipes }
+	return { success = true, stationType = stationType, recipes = recipes, tier = tier }
 end
 
 function CraftingService:EndSession(player: Player)
@@ -596,6 +597,12 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 		sessions[player] = nil
 		self.Client.SessionEnded:Fire(player)
 		return { success = false, reason = "Station no longer available" }
+	end
+
+	-- Tier checked now, not at session start: the upgrade may have been removed since
+	local requiredTier = Recipes.GetRequiredTier(recipe)
+	if BlueprintService:GetStationTier(player, blueprintId) < requiredTier then
+		return refuseCraft(self, player, string.format("Needs a Tier %d %s", requiredTier, session.stationType), blueprintId)
 	end
 
 	-- Backpack recipes stay instant at a station, like in the backpack
