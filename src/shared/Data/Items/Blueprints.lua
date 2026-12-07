@@ -67,6 +67,19 @@ local Blueprints = {
 		isBlueprintTool = true,
 		blueprintType = "CropField",
 	},
+
+	DrillerBlueprint = {
+		name = "DrillerBlueprint",
+		displayName = "Driller Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building a Driller",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "Driller",
+	},
 }
 
 return Blueprints

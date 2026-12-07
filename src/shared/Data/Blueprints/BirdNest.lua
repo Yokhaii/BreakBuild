@@ -47,6 +47,8 @@ local BirdNest = {
 	passive = {
 		interval = 120, -- seconds between two trips of the bird
 		maxStored = 10, -- trips waiting in the nest before the bird stops
+		foundText = "Your bird brought back %s!",
+		offlineText = "While you were away, your bird brought back %s!",
 		-- One entry is rolled per trip (weights are relative). min/max = quantity range (default 1)
 		loot = {
 			{ itemName = "WheatSeeds", weight = 35, min = 1, max = 3 },

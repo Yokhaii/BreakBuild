@@ -138,6 +138,12 @@ BIRDNEST (passive, see section 16):
   - + 10 Feather and 10 Stick put in by clicking the ghost (items, section 19)
   - No crafting: its bird brings back loot every 2 minutes
 
+DRILLER (passive with fuel, see section 16):
+  - Crane drill: HalfStone base ring + fire pit at the back, 4 Log mast, Stone counterweight,
+    SprucePlank boom and strut, single IronHalfBlock rod from the ground through the boom tip
+  - Anchor = a HalfStone corner of the base ring
+  - Needs Coal once built (1 Coal = 15 min, up to 32): a find every 3 minutes, up to 50 stored
+
 CROPFIELD (crops, see section 18):
   - 28 SprucePlank (2x2x2) border with raised corners + 4 Dirt (4x4x4) plots
   - Anchor = the plank at the sign end; the field extends towards -Z
@@ -490,6 +496,27 @@ FLOW:
 
 To add one: add `passive` to the definition + a client class with
 SetPassiveState/_OnInteract (copy src/client/Classes/Blueprints/BirdNest.lua).
+Notification texts: passive.foundText / offlineText ("Your Driller dug up %s!").
+
+FUEL (passive.fuel, the Driller):
+  fuel = { itemName = "Coal", secondsPerItem = 900, maxItems = 32 }
+  - Produces only while it has fuel and room. Fuel left (seconds) is kept in
+    PassiveBlueprints[blueprintType].FuelSeconds (with the loot, kept on pickup); the current
+    find's progress lives on the placed blueprint (passiveProgress + passiveUpdatedAt).
+    Offline time counts, up to the fuel left. Full storage = paused, no fuel burned.
+  - Holding the fuel item, a click on the completed structure -> PassiveBlueprintService:AddFuel
+    (ONE per click, refused at maxItems). Any other click collects. ControlHints "Add Coal".
+  - State adds isRunning + fuel = { itemName, quantity, maxQuantity, secondsLeft }.
+  - Client class src/client/Classes/Blueprints/Driller.lua:
+      main billboard "12/50 · 2:31" / "No fuel" / "Full", stacked on top of the fuel billboard
+        (_GetProgressBillboardAdornee override -> FuelBillboardAttach)
+      fuel billboard (FuelBillboardAttach, next to the fire pit): fuel icon "3/32" + time left,
+        "Add Coal!" when empty
+      while running: the "Fire" part's emitters/light on (Furnace FX), parts named
+        Driller_Rod* turn around their vertical axis (client CFrame, captured after the
+        placement wave)
+  - Completed model (3DModel/driller_blueprint.blend): invisible anchor HalfStone_Block +
+    BillboardAttach + FuelBillboardAttach, Fire part cloned from the Furnace.
 
 THE BIRD (server, src/server/Classes/Bird.lua):
   - BirdNest (server class) overrides CreateCompletedModel to spawn

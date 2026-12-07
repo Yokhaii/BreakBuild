@@ -20,6 +20,7 @@ local Furnace = require(script.Furnace)
 local Chest = require(script.Chest)
 local BirdNest = require(script.BirdNest)
 local CropField = require(script.CropField)
+local Driller = require(script.Driller)
 
 local Blueprints = {}
 
@@ -30,6 +31,7 @@ Blueprints.Definitions = {
 	Chest = Chest,
 	BirdNest = BirdNest,
 	CropField = CropField,
+	Driller = Driller,
 }
 
 -- Get blueprint definition by ID or name (flexible lookup)

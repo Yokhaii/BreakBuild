@@ -130,6 +130,7 @@ FURNACE (stationType = "Furnace"):
   Sand (4s):         1 Dirt → 1 Sand
   SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel → 1 GoldIngot
+  IronHalfBlock (10s): 4 IronIngot → 1 IronHalfBlock (no fuel, 2x2x2 building block)
   Cooking (6s, Tier 1 fuel x1): Steak → CookedSteak | SheepMeat → CookedMutton |
                      RawChicken → CookedChicken
 

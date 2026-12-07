@@ -92,6 +92,18 @@ local Blocks = {
 		blockSize = Vector3.new(2, 2, 2),
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.HalfStone",
 	},
+	IronHalfBlock = {
+		name = "IronHalfBlock",
+		displayName = "Iron Half Block",
+		type = "Block",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Half a block of solid iron",
+		modelPath = "ReplicatedStorage.Assets.Items.IronHalfBlock",
+		blockSize = Vector3.new(2, 2, 2),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.IronHalfBlock",
+	},
 
 	Bedrock = {
 		name = "Bedrock",

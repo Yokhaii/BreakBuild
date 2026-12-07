@@ -71,6 +71,19 @@ return {
 			{ itemName = "GoldIngot", quantity = 1 },
 		},
 	},
+	IronHalfBlock = {
+		id = "IronHalfBlock",
+		displayName = "Iron Half Block",
+		stationType = "Furnace",
+		craftTime = 10,
+		order = 6,
+		inputs = {
+			{ itemName = "IronIngot", quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "IronHalfBlock", quantity = 1 },
+		},
+	},
 
 	-- Cooking (mob drops)
 	CookedSteak = {
@@ -78,7 +91,7 @@ return {
 		displayName = "Cooked Steak",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 6,
+		order = 7,
 		inputs = {
 			{ itemName = "Steak", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },
@@ -92,7 +105,7 @@ return {
 		displayName = "Cooked Mutton",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 7,
+		order = 8,
 		inputs = {
 			{ itemName = "SheepMeat", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },
@@ -106,7 +119,7 @@ return {
 		displayName = "Cooked Chicken",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 8,
+		order = 9,
 		inputs = {
 			{ itemName = "RawChicken", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },

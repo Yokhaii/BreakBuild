@@ -9,6 +9,14 @@
 	- The timer lives on the placed blueprint (bpData.passiveLastRollAt, os.time()), so
 	  offline time counts on rejoin, but time spent picked up does not.
 	- While storage is full the timer is paused.
+
+	Fuel passives (`passive.fuel`, the Driller) only produce while they burn fuel:
+	- The owner holds the fuel item and clicks the completed structure (AddFuel), one per click.
+	  Each one adds fuel.secondsPerItem of production, up to fuel.maxItems.
+	- Fuel left (seconds) is kept in playerData.PassiveBlueprints[blueprintType].FuelSeconds,
+	  with the loot. The current find's progress lives on the placed blueprint
+	  (bpData.passiveProgress seconds, bpData.passiveUpdatedAt os.time()).
+	- No fuel or storage full: paused, no fuel burned. Offline time counts, up to the fuel left.
 ]=]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -90,6 +98,25 @@ end
 local function buildState(passive, storage, bpData, now: number)
 	local stored = #storage.Stored
 	local isFull = stored >= passive.maxStored
+
+	local fuel = passive.fuel
+	if fuel then
+		local fuelSeconds = storage.FuelSeconds or 0
+		return {
+			stored = stored,
+			maxStored = passive.maxStored,
+			interval = passive.interval,
+			secsRemaining = not isFull and math.max(0, passive.interval - (bpData.passiveProgress or 0)) or nil,
+			isRunning = not isFull and fuelSeconds > 0,
+			fuel = {
+				itemName = fuel.itemName,
+				quantity = math.ceil(fuelSeconds / fuel.secondsPerItem),
+				maxQuantity = fuel.maxItems,
+				secondsLeft = fuelSeconds,
+			},
+		}
+	end
+
 	local lastRollAt = bpData.passiveLastRollAt or bpData.completedAt
 	return {
 		stored = stored,
@@ -132,6 +159,41 @@ local function produce(passive, storage, bpData, now: number)
 	return newItems
 end
 
+-- Fuel passives: produce for the time elapsed since the last update, as long as there is
+-- fuel and room. Returns the new loot entries
+local function produceWithFuel(passive, storage, bpData, now: number)
+	local elapsed = math.max(0, now - (bpData.passiveUpdatedAt or now))
+	bpData.passiveUpdatedAt = now
+
+	local progress = bpData.passiveProgress or 0
+	local room = passive.maxStored - #storage.Stored
+	local fuelSeconds = storage.FuelSeconds or 0
+	if elapsed <= 0 or room <= 0 or fuelSeconds <= 0 then
+		return {}
+	end
+
+	-- Run until the time, the fuel or the room runs out
+	local secondsToFill = room * passive.interval - progress
+	local runTime = math.min(elapsed, fuelSeconds, secondsToFill)
+	storage.FuelSeconds = fuelSeconds - runTime
+	progress = progress + runTime
+
+	local newItems = {}
+	local finds = math.floor(progress / passive.interval)
+	for _ = 1, finds do
+		local loot = rollLoot(passive.loot)
+		table.insert(storage.Stored, loot)
+		table.insert(newItems, loot)
+	end
+	bpData.passiveProgress = progress - finds * passive.interval
+
+	return newItems
+end
+
+local function isRunning(passive, storage): boolean
+	return #storage.Stored < passive.maxStored and (storage.FuelSeconds or 0) > 0
+end
+
 --|| Public Functions ||--
 
 function PassiveBlueprintService:GetState(player: Player, blueprintId: string)
@@ -171,13 +233,58 @@ function PassiveBlueprintService:Collect(player: Player, blueprintId: string)
 	end
 
 	local now = os.time()
-	if wasFull and collected > 0 then
+	if wasFull and collected > 0 and not passive.fuel then
 		-- The bird leaves again now that there is room
 		bpData.passiveLastRollAt = now
 	end
 
 	self.Client.StateUpdated:Fire(player, blueprintId, buildState(passive, storage, bpData, now))
 	return collected, #storage.Stored
+end
+
+-- Put ONE of the equipped fuel item into a fuel passive (Driller)
+-- Returns: success, errorMessage?
+function PassiveBlueprintService:AddFuel(player: Player, blueprintId: string)
+	local bpData = getPlacedBlueprintData(player, blueprintId)
+	if not bpData or bpData.ownerId ~= player.UserId then return false, "Structure not found" end
+
+	local passive = getActivePassive(player, bpData)
+	local fuel = passive and passive.fuel
+	if not fuel then return false, "This structure doesn't need fuel" end
+
+	local definition = BlueprintDefinitions.GetDefinition(bpData.blueprintType)
+	local structureName = definition.displayName or definition.name
+	local fuelConfig = ItemData.GetItem(fuel.itemName)
+	local fuelName = fuelConfig and fuelConfig.displayName or fuel.itemName
+
+	local inventory = InventoryService:GetInventory(player)
+	local equippedItem = inventory and inventory.EquippedSlot and inventory.Hotbar[inventory.EquippedSlot]
+	if not equippedItem or equippedItem.itemName ~= fuel.itemName then
+		return false, string.format("Hold %s to fuel the %s", fuelName, structureName)
+	end
+
+	local storage = getStorage(player, bpData.blueprintType)
+	if not storage then return false, "Data not loaded" end
+
+	-- Count what was produced so far before the new fuel burns
+	local now = os.time()
+	local newItems = produceWithFuel(passive, storage, bpData, now)
+	if #newItems > 0 then
+		self.Client.ItemsReturned:Fire(player, blueprintId, newItems, false)
+	end
+
+	if (storage.FuelSeconds or 0) + fuel.secondsPerItem > fuel.maxItems * fuel.secondsPerItem then
+		self.Client.StateUpdated:Fire(player, blueprintId, buildState(passive, storage, bpData, now))
+		return false, string.format("The %s is full of %s", structureName, fuelName)
+	end
+
+	if not InventoryService:RemoveItem(player, equippedItem.id, 1) then
+		return false, "Failed to use " .. fuelName
+	end
+	storage.FuelSeconds = (storage.FuelSeconds or 0) + fuel.secondsPerItem
+
+	self.Client.StateUpdated:Fire(player, blueprintId, buildState(passive, storage, bpData, now))
+	return true
 end
 
 --|| Client Functions ||--
@@ -188,6 +295,10 @@ end
 
 function PassiveBlueprintService.Client:Collect(player: Player, blueprintId: string)
 	return self.Server:Collect(player, blueprintId)
+end
+
+function PassiveBlueprintService.Client:AddFuel(player: Player, blueprintId: string)
+	return self.Server:AddFuel(player, blueprintId)
 end
 
 --|| KnitStart ||--
@@ -238,9 +349,16 @@ function PassiveBlueprintService:KnitStart()
 					hasLoadedPassive = true
 
 					local storage = getStorage(player, bpData.blueprintType)
-					local newItems = produce(passive, storage, bpData, now)
-					if #newItems > 0 then
-						self.Client.ItemsReturned:Fire(player, bpData.id, newItems, not tickedPlayers[player])
+					local wasRunning = passive.fuel and isRunning(passive, storage)
+					local newItems = if passive.fuel
+						then produceWithFuel(passive, storage, bpData, now)
+						else produce(passive, storage, bpData, now)
+					-- Fuel passives also update when they start or stop (fuel ran out, storage full)
+					local runningChanged = passive.fuel and wasRunning ~= isRunning(passive, storage)
+					if #newItems > 0 or runningChanged then
+						if #newItems > 0 then
+							self.Client.ItemsReturned:Fire(player, bpData.id, newItems, not tickedPlayers[player])
+						end
 						self.Client.StateUpdated:Fire(player, bpData.id, buildState(passive, storage, bpData, now))
 					end
 				end

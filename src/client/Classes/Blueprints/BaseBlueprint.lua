@@ -678,13 +678,18 @@ end
 -- Show (or create) the stud-style crafting progress billboard.
 -- progress: 0..1   secsRemaining: seconds left (nil = don't update label)
 -- isIdle: the station isn't crafting (only results waiting): no OnCrafting call
+-- Where the progress billboard is attached. Subclasses can override it (Driller: above its fuel billboard)
+function ClientBaseBlueprint:_GetProgressBillboardAdornee(model: Model): Instance?
+	return getBillboardAdornee(model)
+end
+
 function ClientBaseBlueprint:ShowCraftingProgress(progress: number, secsRemaining: number?, isIdle: boolean?)
 	local model = self:_GetLiveModel()
 	if not model then
 		return
 	end
 
-	local adornee = getBillboardAdornee(model)
+	local adornee = self:_GetProgressBillboardAdornee(model)
 	if not adornee then
 		return
 	end

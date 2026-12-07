@@ -149,7 +149,7 @@ STRUCTURE-SPECIFIC:
 
 BLOCKS:
   Dirt (4x4x4) | Grass (4x4x4) | Stone (4x4x4) | Sand (4x4x4)
-  Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | Bedrock (4x4x4)
+  Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | IronHalfBlock (2x2x2) | Bedrock (4x4x4)
 
 ORES:
   StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot

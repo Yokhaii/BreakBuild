@@ -113,9 +113,11 @@ return {
 	},
 
 	-- Passive blueprints (BirdNest...): loot waiting to be collected, keyed by blueprintType.
-	-- [blueprintType] = { Stored = { { itemName, quantity }, ... } }  (one entry per trip)
+	-- [blueprintType] = { Stored = { { itemName, quantity }, ... }, FuelSeconds? }  (one entry per trip)
+	-- FuelSeconds: fuel left in a fuel passive (Driller), in seconds of production.
 	-- Persisted across placements, like the Chest. The production timer itself lives on
-	-- each placed blueprint (PlacedBlueprints[i].passiveLastRollAt).
+	-- each placed blueprint (PlacedBlueprints[i].passiveLastRollAt, or passiveProgress +
+	-- passiveUpdatedAt for fuel passives).
 	PassiveBlueprints = {},
 
 	-- Crop fields: what grows on each plot, keyed by blueprintType (see CropFieldService).

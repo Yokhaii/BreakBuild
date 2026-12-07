@@ -72,6 +72,20 @@ local Structures = {
 		blueprintType = "CropField",
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.CropField",
 	},
+
+	CompletedDriller = {
+		name = "CompletedDriller",
+		displayName = "Driller",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Driller. Put Coal in it and it digs up items every few minutes.",
+		modelPath = "Assets.Items.CompletedDriller",
+		isStructure = true,
+		blueprintType = "Driller",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.Driller",
+	},
 }
 
 return Structures
