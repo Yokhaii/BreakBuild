@@ -13,14 +13,12 @@ CraftingActions.clearSession = Rodux.makeActionCreator("clearSession", function(
 	return {}
 end)
 
-CraftingActions.setCraftInProgress = Rodux.makeActionCreator("setCraftInProgress", function(craftData)
+-- A station's craft and output slot (CraftingService.StationStateUpdated), see StationCraft
+CraftingActions.setStationState = Rodux.makeActionCreator("setStationState", function(blueprintId, state)
 	return {
-		craftData = craftData,
+		blueprintId = blueprintId,
+		state = state,
 	}
-end)
-
-CraftingActions.clearCraft = Rodux.makeActionCreator("clearCraft", function()
-	return {}
 end)
 
 return CraftingActions

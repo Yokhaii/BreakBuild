@@ -32,8 +32,6 @@ local BlueprintService = Knit.CreateService({
 		BlueprintItemDeposited = Knit.CreateSignal(), -- (blueprintId, itemName, depositedTotal)
 		BlueprintCompleted = Knit.CreateSignal(), -- (blueprintId)
 		StructurePlaced = Knit.CreateSignal(), -- (structureData) - when completed structure is placed from inventory
-		CraftingProgressUpdated = Knit.CreateSignal(), -- (blueprintId, progress 0..1)
-		CraftingProgressCleared = Knit.CreateSignal(), -- (blueprintId)
 	},
 
 	-- Server-side signal fired after a blueprint is placed, filled, completed or removed: (player, blueprintId)

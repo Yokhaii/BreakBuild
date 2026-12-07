@@ -18,13 +18,23 @@ return {
 	TitleZIndex = 14,
 
 	-- Crafting area (input slots + arrow + output slot + craft button)
-	CraftingAreaSize = UDim2.fromScale(0.96, 0.7),
-	CraftingAreaPosition = UDim2.fromScale(0.5, 0.6),
+	CraftingAreaSize = UDim2.fromScale(0.96, 0.76),
+	CraftingAreaPosition = UDim2.fromScale(0.5, 0.5),
 	CraftingAreaAnchorPoint = Vector2.new(0.5, 0.5),
 	CraftingAreaPadding = UDim.new(0.02, 0),
 
+	-- Input area (ingredient row on top, fuel slot underneath)
+	InputAreaSize = UDim2.fromScale(0.3, 1),
+	InputAreaPadding = UDim.new(0.03, 0),
+	InputRowSize = UDim2.fromScale(1, 0.48),
+	IngredientSlotsByTier = { 1, 2, 3, 3 },
+	FuelPlaceholderText = "\240\159\148\165",
+	PlaceholderSize = UDim2.fromScale(0.5, 0.5),
+	PlaceholderTransparency = 0.6,
+
 	-- Item slots
-	SlotSize = UDim2.fromScale(0.12, 0.8),
+	InputSlotSize = UDim2.fromScale(1, 1),
+	OutputSlotSize = UDim2.fromScale(0.12, 0.48),
 	MissingSlotBackgroundColor = Color3.fromRGB(110, 70, 70),
 	MissingImageTransparency = 0.5,
 
@@ -33,6 +43,9 @@ return {
 	ArrowText = "\226\134\146",
 	ArrowColor = Color3.fromRGB(200, 200, 200),
 	ArrowFont = Font.fromEnum(Enum.Font.GothamBold),
+
+	-- Max crafts per batch (CraftingService clamps to the same)
+	MaxCraftCount = 99,
 
 	-- Craft button
 	CraftButtonPosition = UDim2.fromScale(0.92, 0.6),
@@ -47,9 +60,28 @@ return {
 	CraftButtonPaddingH = UDim.new(0.05, 0),
 	CraftButtonPaddingV = UDim.new(0.1, 0),
 
+	-- Dropping a non-fuel item on the fuel slot is refused
+	NotFuelMessage = "This item is not a fuel",
+	ErrorColor = Color3.fromRGB(255, 80, 80),
+
+	-- Cancel button (replaces the craft button while crafting)
+	CancelButtonText = "Cancel",
+	CancelButtonColor = Color3.fromRGB(180, 50, 50),
+
+	-- Craft status ("3/10 · 4:12"), top right
+	StatusPosition = UDim2.fromScale(0.97, 0.04),
+	StatusSize = UDim2.fromScale(0.4, 0.13),
+	StatusAnchorPoint = Vector2.new(1, 0),
+	StatusTextColor = Color3.fromRGB(255, 255, 255),
+	StatusStrokeColor = Color3.fromRGB(0, 0, 0),
+	StatusStrokeThickness = 1.5,
+	StatusFont = Font.fromEnum(Enum.Font.GothamBold),
+	-- Matched smelt without enough fuel in the fuel slot: units in the slot / units needed
+	MissingFuelStatus = "🔥 %d/%d fuel",
+
 	-- Progress bar (on top panel)
 	ProgressBarSize = UDim2.fromScale(0.9, 0.06),
-	ProgressBarPosition = UDim2.fromScale(0.5, 0.95),
+	ProgressBarPosition = UDim2.fromScale(0.5, 0.97),
 	ProgressBarAnchorPoint = Vector2.new(0.5, 1),
 	ProgressBarBackgroundColor = Color3.fromRGB(40, 40, 40),
 	ProgressBarFillColor = Color3.fromRGB(210, 100, 30),

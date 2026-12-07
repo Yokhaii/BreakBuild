@@ -79,10 +79,37 @@ local function getBuildingZone()
 	return buildingZone, buildingArea
 end
 
+local zoneChildAddedConnection = nil
+
+-- A blueprint model streamed in after its BlueprintPlaced signal (join, streaming):
+-- attach it to the client blueprint so visuals, billboards and interactions work
+local function onZoneChildAdded(child)
+	if not (child.Name:find("^Blueprint_") or child.Name:find("^CompletedBlueprint_")) then return end
+
+	local bpId = child:WaitForChild("BlueprintId", 5)
+	local blueprint = bpId and activeBlueprints[bpId.Value]
+	if not blueprint or blueprint.Model == child then return end
+
+	-- Never swap a live completed model back to its ghost
+	local current = blueprint.Model
+	if current and current.Parent and current:FindFirstChild("IsCompletedStructure")
+		and not child:FindFirstChild("IsCompletedStructure") then
+		return
+	end
+
+	blueprint:SetModel(child)
+	blueprint:UpdateVisuals()
+end
+
 -- Initialize zone references from assigned zone name
 local function initializeZone(zoneName)
 	buildingZone = Workspace:WaitForChild(zoneName)
 	buildingArea = buildingZone:WaitForChild("BuildingArea")
+
+	if zoneChildAddedConnection then
+		zoneChildAddedConnection:Disconnect()
+	end
+	zoneChildAddedConnection = buildingZone.ChildAdded:Connect(onZoneChildAdded)
 end
 
 -- Get building area origin (floor level)
@@ -904,6 +931,11 @@ end
 -- Get all active blueprints
 function BlueprintPlacementController:GetActiveBlueprints()
 	return activeBlueprints
+end
+
+-- The player's building zone (nil until assigned)
+function BlueprintPlacementController:GetBuildingZone()
+	return buildingZone
 end
 
 --|| Initialization ||--

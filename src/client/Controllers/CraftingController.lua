@@ -13,6 +13,16 @@ local CraftingController = Knit.CreateController({
 
 local CraftingService
 local currentBlueprintId = nil
+-- A craft request waiting for the server (a second click is ignored meanwhile)
+local craftPending = false
+
+-- The pool's items were sent with the craft: the pool is emptied once the server answered,
+-- so the inventory shown (server inventory minus the pool) never shows them back in between
+local function clearPoolAfterCraft()
+	craftPending = false
+	local CraftingPoolActions = require(Actions.CraftingPoolActions)
+	Store:dispatch(CraftingPoolActions.clearCraftingPool())
+end
 
 function CraftingController:StartSession(blueprintId: string)
 	currentBlueprintId = blueprintId
@@ -69,6 +79,7 @@ function CraftingController:StartSession(blueprintId: string)
 					blueprintId = blueprintId,
 					stationType = result.stationType,
 					recipes = result.recipes,
+					tier = result.tier,
 				}))
 			else
 				warn("[CraftingController] StartSession failed:", result.reason)
@@ -138,29 +149,79 @@ function CraftingController:EndSession()
 	Store:dispatch(CraftingActions.clearSession())
 end
 
+-- Ingredients come from the inventory, the Furnace's fuel from its fuel slot
 function CraftingController:CraftItem(recipeId: string, quantity: number?)
-	if not currentBlueprintId then return end
+	if not currentBlueprintId or craftPending then return end
+	craftPending = true
 
 	CraftingService:CraftItem(recipeId, quantity or 1)
 		:andThen(function(result)
+			clearPoolAfterCraft()
 			if not result.success and not result.crafting then
 				warn("[CraftingController] CraftItem failed:", result.reason)
 			end
 		end)
 		:catch(function(err)
+			clearPoolAfterCraft()
 			warn("[CraftingController] CraftItem error:", err)
+		end)
+end
+
+-- Take a station's results from its output slot into the inventory
+function CraftingController:CollectOutput(blueprintId: string)
+	CraftingService:CollectOutput(blueprintId)
+		:catch(function(err)
+			warn("[CraftingController] CollectOutput error:", err)
+		end)
+end
+
+-- Stop a station's craft: unused ingredients come back, finished results stay in the output slot
+function CraftingController:CancelCraft(blueprintId: string)
+	CraftingService:CancelCraft(blueprintId)
+		:andThen(function(result)
+			if not result.success then
+				warn("[CraftingController] CancelCraft failed:", result.reason)
+			end
+		end)
+		:catch(function(err)
+			warn("[CraftingController] CancelCraft error:", err)
+		end)
+end
+
+-- Puts fuel from the inventory into the open station's fuel slot (a different fuel there comes back)
+function CraftingController:AddFuel(itemName: string, quantity: number)
+	if not currentBlueprintId then return end
+
+	CraftingService:AddFuel(currentBlueprintId, itemName, quantity)
+		:catch(function(err)
+			warn("[CraftingController] AddFuel error:", err)
+		end)
+end
+
+-- Takes the open station's fuel back into the inventory
+function CraftingController:RemoveFuel()
+	if not currentBlueprintId then return end
+
+	CraftingService:RemoveFuel(currentBlueprintId)
+		:catch(function(err)
+			warn("[CraftingController] RemoveFuel error:", err)
 		end)
 end
 
 -- Craft directly from inventory (no session required)
 function CraftingController:CraftInventoryItem(recipeId: string, quantity: number?)
+	if craftPending then return end
+	craftPending = true
+
 	CraftingService:CraftInventoryItem(recipeId, quantity or 1)
 		:andThen(function(result)
+			clearPoolAfterCraft()
 			if not result.success and not result.crafting then
 				warn("[CraftingController] CraftInventoryItem failed:", result.reason)
 			end
 		end)
 		:catch(function(err)
+			clearPoolAfterCraft()
 			warn("[CraftingController] CraftInventoryItem error:", err)
 		end)
 end

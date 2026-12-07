@@ -47,6 +47,19 @@ return {
 	CraftButtonPaddingH = UDim.new(0.05, 0),
 	CraftButtonPaddingV = UDim.new(0.1, 0),
 
+	-- Cancel button (replaces the craft button while crafting)
+	CancelButtonText = "Cancel",
+	CancelButtonColor = Color3.fromRGB(180, 50, 50),
+
+	-- Craft status ("3/10 · 4:12"), top right
+	StatusPosition = UDim2.fromScale(0.97, 0.04),
+	StatusSize = UDim2.fromScale(0.4, 0.13),
+	StatusAnchorPoint = Vector2.new(1, 0),
+	StatusTextColor = Color3.fromRGB(255, 255, 255),
+	StatusStrokeColor = Color3.fromRGB(0, 0, 0),
+	StatusStrokeThickness = 1.5,
+	StatusFont = Font.fromEnum(Enum.Font.GothamBold),
+
 	-- Progress bar (on top panel)
 	ProgressBarSize = UDim2.fromScale(0.9, 0.06),
 	ProgressBarPosition = UDim2.fromScale(0.5, 0.95),

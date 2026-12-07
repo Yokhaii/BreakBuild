@@ -1,6 +1,6 @@
 # TODO — Station Upgrades (Workbench & Furnace)
 
-Status: **design agreed, not implemented.**
+Status: **design agreed (revised 2026-12-01), not implemented.**
 
 Read first when picking this up: `blueprint-system-instructions.md`, `crafting-system-instructions.md`, `building-system-instructions.md`, and the root `CLAUDE.md` ("New item, end to end") for every new model.
 
@@ -11,29 +11,56 @@ A Workbench or Furnace is upgraded by placing an **upgrade blueprint touching th
 ## Rules
 
 - The upgrade blueprint must be placed at a position that **touches** the station's blueprint.
+- An upgrade structure upgrades **exactly one** station: the one it touches. If it touches several, it only applies to one, never more.
 - Upgrades are applied **in order**: you can't skip a tier.
-- If the upgrade structure is removed, the station **goes back to Tier 1**, not to the previous tier.
+- If the upgrade structure is removed, the station **goes back to Tier 1**, not to the previous tier, and its **charge is lost completely**.
 - Show clear feedback when an upgrade applies (e.g. "Tier 2!" popup, particles, change on the station).
 
 ## Tier table
 
-| Tier | Furnace | Workbench |
-|---|---|---|
-| 1 | Base: 1 item smelted at once | Base: crafts with 2 slots |
-| 2 | **Anvil** → 2 items at once | **Tanning Rack** → 3 slots |
-| 3 | **Lava Pool** (existing blueprint) → 3 items at once | TBD → 4 slots |
-| 4 | **Welding Station** → unlocks Chest link + auto-smelt | **Hydraulic Press** → unlocks Chest link + auto-craft |
+| Tier | Furnace | Workbench | Unlocks |
+|---|---|---|---|
+| 1 | Base | Base | Furnace 1 ingredient slot / Workbench 2 slots |
+| 2 | **Anvil + Lava Pool** (one single structure) | **Tanning Rack** | Furnace 2 slots / Workbench 3 slots |
+| 3 | **Welding Station** | **Hydraulic Press** | **Electricity**: charge (0–100%), electric recipes, boost mode. Furnace also gets 3 slots; Workbench stays at 3 slots |
+| 4 | **Robotic Arm** | **Robotic Arm** | **Plug** (direct generator connection) + Chest link + auto-craft |
 
-Upgrade structures don't need to be thematically coherent with their station. Two rules:
-- Each one is a real furnace/workbench upgrade.
-- Crafting them gets **increasingly expensive** per tier. The Tier 4 Welding Station needs special steel items (e.g. **Gears**) and other parts crafted at the lower-tier Workbench and Furnace.
+- The Robotic Arm is the same structure for both stations. Each station needs its own Robotic Arm.
+- Lava Pool doesn't exist yet: the Anvil + Lava Pool is a new blueprint (model + data).
+- No 4-ingredient Workbench recipes for now (maybe later).
+- Upgrade structures get **increasingly expensive** per tier. The Robotic Arm is the showcase recipe: lots of hard-to-get items.
+
+## What each tier unlocks (material ladder)
+
+Each tier unlocks a **material line**. Recipes are gated by an explicit **`requiredTier`** field on the recipe (server validates too), not by their number of inputs.
+
+| Tier | Workbench | Furnace |
+|---|---|---|
+| 1 | Wood and Stone items | Iron Ingot (Gold Ingot stays here too) |
+| 2 | Tanning Rack: Iron items (Iron Gear...), Leather (from CowSkin) | Anvil + Lava Pool: Steel Ingot |
+| 3 | Hydraulic Press: Steel items (Steel Gear...), all electric | Welding Station: the new alloy needed for the Robotic Arm (electric) |
+
+The Workbench tier always comes before the Furnace tier of the same level (you need the Workbench to mine for the Furnace):
+
+```
+WB T1 (wood, stone) → F T1 (iron ingot) → WB T2 Tanning Rack (iron items, Iron Gear, leather)
+→ Windmill → F T2 Anvil + Lava Pool (steel ingot) → WB T3 Hydraulic Press (steel items, electric)
+→ F T3 Welding Station (new alloy, electric) → Robotic Arm (T4 for both)
+```
+
+- **Steel is the first big milestone.**
+- Recipes that move up: Iron tools → Workbench T2, Steel Ingot → Furnace T2, Steel items (Steel Sword...) → Workbench T3. No migration needed (game not live).
+- Iron tools use the 3rd slot: Iron Ingot + Stick + Leather (grip).
+- Steel Ingot keeps its **fuel tier** requirement (tier 2 fuel) on top of the station tier.
+- Gold Ingot stays at Furnace T1; gold becomes important later for electric circuits.
 
 ## What a "slot" means
 
 A slot is one **input ingredient** of a recipe, i.e. one entry of the recipe's `inputs` array (`Data/Recipes/*.lua`).
-- The station UI shows as many input slots as its tier allows: Workbench Tier 1 shows **2 slots** today, Tier 2 shows 3, Tier 3 shows 4.
-- The recipe list shows every recipe whose number of inputs fits in those slots, **including the smaller ones**. A 3-ingredient recipe only appears at Workbench Tier 2+, and 2-ingredient recipes stay available.
-- **Furnace: fuel is its own slot and doesn't count.** Ingredient slots: Tier 1 = 1, Tier 2 = 2, Tier 3 = 3 (e.g. alloys).
+- Slots are first a **visual**: the station UI shows as many input slots as its tier allows, so an upgraded station looks stronger.
+- They also cap the inputs: a recipe can't have more inputs than the station's slots. But higher-tier recipes don't have to fill them: each recipe uses 1, 2 or 3 inputs, whatever makes sense.
+- The recipe list shows every recipe whose `requiredTier` is reached, **including the lower-tier ones**.
+- **Furnace: fuel is its own slot and doesn't count.** Ingredient slots: Tier 1 = 1, Tier 2 = 2, Tier 3+ = 3 (e.g. alloys).
   - New Furnace UI layout: ingredient slots in a row on top, the **fuel slot below them**, instead of everything side by side (approved):
     ```
      Furnace T1        Furnace T2          Furnace T3
@@ -42,42 +69,86 @@ A slot is one **input ingredient** of a recipe, i.e. one entry of the recipe's `
     ```
   - Fuel inputs today are mixed into `inputs` as `{ fuelTier = 1, quantity = N }` (`Data/Recipes/Furnace.lua`). Only non-fuel inputs count toward the slot limit (or move fuel to its own recipe field).
 
+## Electricity (Tier 3+)
+
+- **Electricity** is a new item, shown with a **thunder icon** in the crafting UI.
+- A Tier 3+ station has a **charge from 0 to 100%**. The player charges it by putting Electricity items into it: **1 Electricity = +10%**.
+- Two recipe fields, set per recipe:
+  - `chargeCost`: charge consumed **per item** (e.g. 1, 5, 10, 20... up to 100).
+  - `needCharge`: `true` → electric recipe, can't craft without charge. `false` → `chargeCost` is the boost cost.
+- **Electric recipes** (`needCharge = true`): in a batch, only the items the charge covers are crafted; the rest aren't crafted and stay in the craft UI.
+- **Boost mode** (toggle on/off on the station), for non-electric recipes:
+  - **100% faster**: craft time halved. Recipes with a normal craft time **under 10s become instant**.
+  - Costs `chargeCost` per item. In a batch, the items the charge covers are boosted, the rest are crafted at normal speed (e.g. 99 items at 1% with 40% charge → 40 boosted, 59 normal).
+- For now: **every steel item crafted at the Hydraulic Press is electric** (`needCharge = true`).
+- Electricity is meant to be **passive** for the player, not a grind.
+
+### Generators (separate blueprints, later)
+
+Electricity **only** comes from generators. Generators are always **blueprints** you fill and run, never a simple Workbench craft.
+
+| Generator | Made from | Generation | Tank | Pluggable |
+|---|---|---|---|---|
+| **Windmill** | Wood, Stone, Leather, Wool, Iron Gear | 1 Electricity / 20 min | 3 max | No |
+| **Fuel Generator** | Steel, Steel Gear + heavier materials | Faster | Bigger | Yes |
+| **Nuclear Plant** | Aluminium, Steel, Carbon Sheet + hard-to-get materials; needs lots of electricity to craft | Fastest | Biggest | Yes |
+
+- Each generator stores Electricity in its own **tank**; the player **collects** it, like the BirdNest.
+- Once a station is Tier 4, it can be **plugged** into a Fuel Generator or Nuclear Plant and draws charge directly, with no collecting.
+
+### Progression order (must not deadlock)
+
+The Windmill must be buildable **before** any electricity exists, so it only uses low-tier parts: the **Iron Gear** (Tanning Rack, no charge). Same for the Welding Station and Hydraulic Press (Tier 3 upgrades): their recipes need no charge.
+
+- **Iron Gear**: low-tier part, used by the Windmill and other lower blueprints.
+- **Steel Gear**: high-end part (Hydraulic Press, electric), used by the Fuel Generator and later blueprints.
+
+```
+WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → charge
+```
+
 ## Tier 4: automation
 
-- The station links to a Chest.
+- Unlocks the **Plug** and the **Chest link**.
 - The station **does not** use everything in the Chest freely. The player **sets a recipe** on the station.
   - 1 recipe slot by default, 2–3 with a Robux purchase.
-- The recipe runs automatically whenever the Chest has all required ingredients, and the output goes into the Chest.
-- **Works offline.** On rejoin, compute what was crafted while away (time away ÷ craft time, stopped when ingredients run out or the Chest is full). The player only gets the loot once they're back in the game.
+- The recipe runs automatically whenever the Chest has all required ingredients **and the station has enough charge**. Output goes into the Chest.
+- **Every automatic craft consumes charge.** No charge → it stops. The Plug is what keeps it running.
+- **Works offline.** On rejoin, compute what was crafted while away (time away ÷ craft time, stopped when ingredients run out, the Chest is full, or charge runs out). The player only gets the loot once they're back in the game.
 - Show a "welcome back" summary of what was produced.
 
 ## End game
 
-- Tier 4 stations craft the end-game blueprints: **Nuclear Plant**, **Demonic Hotel**.
-- Idea: two branches, industrial (Workbench line → Nuclear Plant: Uranium, Concrete, Circuits...) and infernal (Furnace line / Lava Pool → Demonic Hotel).
+- The **Nuclear Plant** is now the final generator (see above).
+- **Demonic Hotel**: end-game blueprint, infernal branch (Furnace line / Lava Pool).
 - Glass tubes are dropped as a general system. Possible special case: the Nuclear Plant must be linked by tube to a water pool.
 
 ## Open questions
 
-- [ ] Workbench Tier 3 upgrade structure (decide later).
-- [ ] Welding Station and Hydraulic Press recipes: Gears + which other intermediate items, and where each is crafted.
-- [ ] Recipes for each upgrade blueprint (Anvil, Tanning Rack, Lava Pool, Tier 3 structure).
-- [ ] Which recipes are tier-gated (e.g. diamond gear only at Tier 3/4)?
-- [ ] Can one upgrade structure touch and upgrade two stations at once?
-- [ ] Tier stored on the station instance: how it's saved and restored.
+- [ ] `chargeCost` value of each recipe.
+- [ ] The new alloy made at the Welding Station (name, inputs).
+- [ ] Recipes for each upgrade blueprint (Anvil + Lava Pool, Tanning Rack, Welding Station, Hydraulic Press, Robotic Arm).
+- [ ] What the Plug is physically (cable, connector block...) and its range.
+- [ ] Fuel Generator / Nuclear Plant exact rates and tank sizes.
+- [ ] Tier and charge stored on the station instance: how they're saved and restored.
 
 ## Tasks
 
 - [ ] Data: add tier info and upgrade definitions to `Data/Blueprints/Workbench.lua` and `Furnace.lua`.
-- [ ] Data: new upgrade blueprints (Anvil, Welding Station, Tanning Rack, Workbench Tier 3 structure, Hydraulic Press), with Lava Pool reused.
+- [ ] Data: new upgrade blueprints (Anvil + Lava Pool, Tanning Rack, Welding Station, Hydraulic Press, Robotic Arm).
+- [ ] Data: Electricity item + thunder icon.
 - [ ] Models + icons for each new blueprint (Blender → Roblox pipeline).
-- [ ] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order.
-- [ ] Server: reset to Tier 1 when an upgrade structure is removed.
-- [ ] Crafting: filter recipes by number of inputs ≤ the station's slot count (server validates too, not only the UI).
+- [ ] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order, to one station only.
+- [ ] Server: reset to Tier 1 and clear charge when an upgrade structure is removed.
+- [ ] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
+- [ ] Recipes: move Iron tools (→ WB T2, + Leather grip), Steel Ingot (→ F T2), Steel items (→ WB T3); add Leather (Tanning Rack).
+- [ ] Crafting: station charge, Electricity item charging (+10%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches).
 - [ ] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
 - [ ] UI: Furnace redesign: ingredient slots on top (1/2/3 by tier), fuel slot underneath.
-- [ ] Recipes: add 3- and 4-input Workbench recipes and 2- and 3-input Furnace recipes so the upgrades unlock something.
+- [ ] UI: charge bar, thunder icon on electric recipes, boost toggle.
+- [ ] Recipes: new tier recipes (1–3 inputs, whatever makes sense), electric recipes, Iron Gear (WB T2), Steel Gear (WB T3, electric).
 - [ ] UI: show the current tier and the next upgrade on the station.
-- [ ] Tier 4: Chest link, set-recipe UI, auto-craft loop, offline computation, rejoin summary.
+- [ ] Generators: Windmill blueprint (tank + collect, like BirdNest). Fuel Generator and Nuclear Plant later.
+- [ ] Tier 4: Plug, Chest link, set-recipe UI, auto-craft loop with charge, offline computation, rejoin summary.
 - [ ] Robux: extra auto-recipe slots.
 - [ ] Playtest in Studio.

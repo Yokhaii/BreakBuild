@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 
 local Knit = require(ReplicatedStorage.Packages.Knit)
 local SharedBaseBlueprint = require(ReplicatedStorage.Shared.Classes.Blueprints.BaseBlueprint)
+local StationCraft = require(script.Parent.Parent.Parent.Modules.CraftingUtils.StationCraft)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 
@@ -17,6 +18,7 @@ setmetatable(ClientBaseBlueprint, { __index = SharedBaseBlueprint })
 
 -- Constants
 local BILLBOARD_OFFSET = Vector3.new(0, 3, 0)
+local CRAFT_REFRESH_INTERVAL = 0.25
 local WRONG_BLOCK_HIGHLIGHT_COLOR = Color3.fromRGB(255, 50, 50)
 local CORRECT_BLOCK_HIGHLIGHT_COLOR = Color3.fromRGB(50, 255, 50)
 
@@ -116,7 +118,12 @@ function ClientBaseBlueprint:_GetLiveModel(): Model?
 		return self.Model
 	end
 	if not self._Zone then
-		return nil
+		-- Model not streamed in yet when the blueprint was synced: use the player's zone
+		local controller = Knit.GetController("BlueprintPlacementController")
+		self._Zone = controller and controller:GetBuildingZone()
+		if not self._Zone then
+			return nil
+		end
 	end
 	for _, child in ipairs(self._Zone:GetChildren()) do
 		local bpId = child:FindFirstChild("BlueprintId")
@@ -670,7 +677,8 @@ end
 
 -- Show (or create) the stud-style crafting progress billboard.
 -- progress: 0..1   secsRemaining: seconds left (nil = don't update label)
-function ClientBaseBlueprint:ShowCraftingProgress(progress: number, secsRemaining: number?)
+-- isIdle: the station isn't crafting (only results waiting): no OnCrafting call
+function ClientBaseBlueprint:ShowCraftingProgress(progress: number, secsRemaining: number?, isIdle: boolean?)
 	local model = self:_GetLiveModel()
 	if not model then
 		return
@@ -707,7 +715,9 @@ function ClientBaseBlueprint:ShowCraftingProgress(progress: number, secsRemainin
 		end
 	end
 
-	self:OnCrafting(progress)
+	if not isIdle then
+		self:OnCrafting(progress)
+	end
 end
 
 -- Destroy the crafting progress billboard.
@@ -813,15 +823,71 @@ function ClientBaseBlueprint:OnCrafting(progress: number)
 	-- stub — override per station class
 end
 
--- Override in subclasses to react when the craft is received by the player
--- (i.e. the station is opened and the ready craft is collected).
+-- Override in subclasses to react when the station stops crafting
+-- (every unit done, cancelled, or paused on a full output slot).
 function ClientBaseBlueprint:OnCraftReceived()
 	-- stub — override per station class
+end
+
+-- Station craft state (CraftingService.StationStateUpdated, see StationCraft): drives the
+-- billboard ("4:12", "2 ready · 4:12", "3 ready · Full", "5 ready") and the craft visuals.
+-- The bar shows the unit being crafted, not the whole batch.
+function ClientBaseBlueprint:SetCraftState(state)
+	self._CraftState = state
+	self:_RefreshCraftBillboard()
+
+	-- Refresh loop only while a unit runs. It yields before anything else, so it can't end
+	-- before task.spawn returns (that left a dead thread stored and froze later crafts)
+	local craft = state and state.craft
+	if craft and not craft.paused and not self._CraftRefreshThread then
+		self._CraftRefreshThread = task.spawn(function()
+			local current
+			repeat
+				task.wait(CRAFT_REFRESH_INTERVAL)
+				self:_RefreshCraftBillboard()
+				current = self._CraftState and self._CraftState.craft
+			until self._Destroyed or not current or current.paused
+			self._CraftRefreshThread = nil
+		end)
+	end
+end
+
+function ClientBaseBlueprint:_RefreshCraftBillboard()
+	local state = self._CraftState
+	local craft = state and state.craft
+	local output = state and state.output
+
+	if not craft and not output then
+		self:HideCraftingProgress()
+		self:OnCraftReceived()
+		return
+	end
+
+	local isRunning = craft ~= nil and not craft.paused
+	local progress, secsRemaining = StationCraft.GetUnitProgress(state)
+	self:ShowCraftingProgress(isRunning and progress or 1, nil, not isRunning)
+	if not isRunning then
+		self:OnCraftReceived()
+	end
+
+	local label = self._CraftingTimeLabel
+	if not label then return end
+
+	local ready = output and output.quantity or 0
+	if craft and craft.paused then
+		label.Text = string.format("%d ready · Full", ready)
+	elseif craft then
+		local timeText = StationCraft.FormatTime(secsRemaining or 0)
+		label.Text = ready > 0 and string.format("%d ready · %s", ready, timeText) or timeText
+	else
+		label.Text = string.format("%d ready", ready)
+	end
 end
 
 -- Cleanup
 function ClientBaseBlueprint:Destroy()
 	self._Destroyed = true
+	self._CraftState = nil
 	self:HideHoverLabel()
 	self:ClearWrongBlockHighlights()
 	self:HideCraftingProgress()

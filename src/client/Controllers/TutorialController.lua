@@ -509,6 +509,19 @@ local function getIngredientCrafts(state, recipe, ingredientRecipeIds)
 	return crafts
 end
 
+-- A station crafting this recipe or holding its result in the output slot
+local function findStationCraft(state, recipe)
+	local outputName = recipe.outputs[1].itemName
+	for _, stationState in pairs(state.CraftingReducer.StationStates) do
+		local isCrafting = stationState.craft ~= nil and stationState.craft.recipeId == recipe.id
+		local holdsResult = stationState.output ~= nil and stationState.output.itemName == outputName
+		if isCrafting or holdsResult then
+			return stationState
+		end
+	end
+	return nil
+end
+
 function taskResolvers.CraftPickaxe(task, state)
 	local inventoryState = state.InventoryReducer
 	local recipe = Recipes.GetRecipe(task.recipeId)
@@ -522,7 +535,14 @@ function taskResolvers.CraftPickaxe(task, state)
 
 	local isStationOpen = inventoryState.BackpackOpen and state.UIReducer.CurrentFrame == recipe.stationType
 	if isStationOpen then
-		if state.CraftingReducer.CurrentCraft then
+		-- Results stay in the output slot until the player takes them
+		local session = state.CraftingReducer.ActiveSession
+		local openState = session and state.CraftingReducer.StationStates[session.blueprintId]
+		local output = openState and openState.output
+		if output and output.itemName == recipe.outputs[1].itemName then
+			return spotlight(string.format(Hints.CollectCraft, recipe.displayName), recipe.stationType .. "OutputSlot")
+		end
+		if openState and openState.craft then
 			return { Hint = Hints.WaitForCraft }
 		end
 
@@ -535,6 +555,11 @@ function taskResolvers.CraftPickaxe(task, state)
 		end
 		-- Not enough ingredients: close the station to craft them from the backpack
 		return spotlight(Hints.CloseBackpack, INVENTORY_BUTTON)
+	end
+
+	-- Already crafting (or crafted, waiting in the output slot): back to the station
+	if findStationCraft(state, recipe) then
+		return worldStep(state, string.format(Hints.OpenStation, recipe.stationType), findPlacedBlueprint(recipe.stationType, true))
 	end
 
 	if not hasAllInputs then

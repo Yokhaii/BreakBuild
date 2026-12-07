@@ -7,6 +7,10 @@ local Store = require(StarterPlayer.StarterPlayerScripts.Client.Rodux.Store)
 local Actions = StarterPlayer.StarterPlayerScripts.Client.Rodux.Actions
 local CraftingActions = require(Actions.CraftingActions)
 
+local ERROR_COLOR = Color3.fromRGB(255, 80, 80)
+local BLUEPRINT_RETRY_DELAY = 0.5
+local BLUEPRINT_RETRIES = 10
+
 local Crafting = {}
 
 local function getBlueprint(blueprintId)
@@ -14,59 +18,40 @@ local function getBlueprint(blueprintId)
 	return ctrl and ctrl:GetActiveBlueprint(blueprintId)
 end
 
+-- Station billboard. On join the state can arrive before the client blueprint exists: retry.
+local function applyToBlueprint(blueprintId, state, attempt)
+	local blueprint = getBlueprint(blueprintId)
+	if blueprint then
+		blueprint:SetCraftState(state)
+	elseif attempt < BLUEPRINT_RETRIES then
+		task.delay(BLUEPRINT_RETRY_DELAY, function()
+			-- Only if no newer state arrived meanwhile
+			local current = Store:getState().CraftingReducer.StationStates[blueprintId]
+			if current == state then
+				applyToBlueprint(blueprintId, state, attempt + 1)
+			end
+		end)
+	end
+end
+
 function Crafting:Init()
 	local CraftingService = Knit.GetService("CraftingService")
-	local BlueprintService = Knit.GetService("BlueprintService")
 
 	CraftingService.SessionEnded:Connect(function()
 		Store:dispatch(CraftingActions.clearSession())
 	end)
 
-	-- (recipeId, totalDuration, elapsed): reconstruct startedAt so bar shows correct position
-	CraftingService.CraftStarted:Connect(function(recipeId, totalDuration, elapsed)
-		Store:dispatch(CraftingActions.setCraftInProgress({
-			recipeId = recipeId,
-			startedAt = os.clock() - (elapsed or 0),
-			craftTime = totalDuration,
-		}))
+	-- (blueprintId, { craft?, output? }): a station's craft or output slot changed
+	CraftingService.StationStateUpdated:Connect(function(blueprintId, state)
+		state.receivedAt = os.clock()
+		Store:dispatch(CraftingActions.setStationState(blueprintId, state))
+		applyToBlueprint(blueprintId, state, 0)
 	end)
 
-	-- (recipeId, blueprintId): craft was delivered because the station was open
-	CraftingService.CraftCompleted:Connect(function(recipeId, blueprintId)
-		Store:dispatch(CraftingActions.clearCraft())
-		if blueprintId then
-			local blueprint = getBlueprint(blueprintId)
-			if blueprint then
-				blueprint:OnCraftReceived()
-			end
-		end
-	end)
-
-	CraftingService.CraftFailed:Connect(function(_reason)
-		Store:dispatch(CraftingActions.clearCraft())
-	end)
-
-	-- Timer finished while UI was closed — freeze billboard at 100% and show "Ready!"
-	-- Delivery happens when the player opens the station (in StartSession server-side).
-	CraftingService.CraftReady:Connect(function(blueprintId, _recipeId)
-		local blueprint = getBlueprint(blueprintId)
-		if blueprint then
-			blueprint:ShowCraftingProgress(1, 0)
-		end
-	end)
-
-	-- Drive the in-world billboard on the blueprint model.
-	BlueprintService.CraftingProgressUpdated:Connect(function(blueprintId, progress, secsRemaining)
-		local blueprint = getBlueprint(blueprintId)
-		if blueprint then
-			blueprint:ShowCraftingProgress(progress, secsRemaining)
-		end
-	end)
-
-	BlueprintService.CraftingProgressCleared:Connect(function(blueprintId)
-		local blueprint = getBlueprint(blueprintId)
-		if blueprint then
-			blueprint:HideCraftingProgress()
+	CraftingService.CraftFailed:Connect(function(reason)
+		local TextNotificationController = Knit.GetController("TextNotificationController")
+		if TextNotificationController and reason then
+			TextNotificationController:Show(reason, ERROR_COLOR)
 		end
 	end)
 end

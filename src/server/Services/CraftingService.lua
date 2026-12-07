@@ -10,39 +10,37 @@ local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 local BlueprintService
 local InventoryService
 local DataService
+local DroppedItemService
 
 local CraftingService = Knit.CreateService({
 	Name = "CraftingService",
 	Client = {
 		SessionStarted = Knit.CreateSignal(),
 		SessionEnded = Knit.CreateSignal(),
-		-- (recipeId, totalDuration, elapsed) — elapsed lets client reconstruct progress position
-		CraftStarted = Knit.CreateSignal(),
-		CraftCompleted = Knit.CreateSignal(),
+		-- (reason, blueprintId?) a craft request or a collect was refused
 		CraftFailed = Knit.CreateSignal(),
-		-- Fired when the timer finishes but no session is open. (blueprintId, recipeId)
-		CraftReady = Knit.CreateSignal(),
+		-- (blueprintId, state) a station's craft or output slot changed, see getStationState
+		StationStateUpdated = Knit.CreateSignal(),
 	},
 
-	-- Server-side: fired for each output item delivered by any craft. (player, itemName, quantity)
+	-- Server-side: fired for each crafted item the player receives. (player, itemName, quantity)
+	-- Station results count when they are collected from the output slot.
 	ItemCrafted = Signal.new(),
 })
 
 local CRAFT_COOLDOWN = 0.3
-local PROGRESS_TICK = 0.1
 
 local HOTBAR_SIZE = 7
 local BACKPACK_SIZE = 21
-
--- Craft execution state — survives UI session open/close.
--- { [Player]: { blueprintId, recipe, qty, startedAt, duration, isReady, craftThread, progressThread } }
-local activeCrafts = {}
 
 -- UI session state only — which station the player currently has open.
 -- { [Player]: { blueprintId, stationType } }
 local sessions = {}
 
 local lastCraftTime = {}
+
+-- Timer of each running station craft: { [Player]: { [blueprintId]: thread } }
+local craftTimers = {}
 
 --|| Private Functions ||--
 
@@ -69,45 +67,89 @@ local function findItemsByName(inventory, itemName: string): (number, {{id: stri
 	return total, sources
 end
 
-local function findFuelByTier(inventory, requiredTier: number): (number, {{id: string, quantity: number, multiplier: number}})
-	local effectiveTotal = 0
-	local sources = {}
+-- Fuel stacks usable for requiredTier, cheapest fuel first (same order as ItemData.GetFuelsByTier).
+-- reserved: optional { [itemName] = quantity } kept out of the fuel (an item that is also an ingredient).
+-- onlyItemName: optional, only stacks of that fuel (a craft burns a single fuel type)
+local function findFuelByTier(inventory, requiredTier: number, reserved: {[string]: number}?, onlyItemName: string?): (number, {{id: string, quantity: number, multiplier: number}})
+	local reservedLeft = table.clone(reserved or {})
+	local stacks = {}
 
-	for slot = 1, HOTBAR_SIZE do
-		local item = inventory.Hotbar[slot]
-		if item then
-			local itemDef = ItemData.GetItem(item.itemName)
-			if itemDef and itemDef.fuelValue and itemDef.fuelValue >= requiredTier then
-				local multiplier = math.floor(itemDef.fuelValue / requiredTier)
-				effectiveTotal = effectiveTotal + (item.quantity * multiplier)
-				table.insert(sources, { id = item.id, quantity = item.quantity, multiplier = multiplier })
-			end
+	local function addStack(item)
+		if not item then return end
+		if onlyItemName and item.itemName ~= onlyItemName then return end
+		local itemDef = ItemData.GetItem(item.itemName)
+		if not (itemDef and itemDef.fuelValue and itemDef.fuelValue >= requiredTier) then return end
+
+		local skipped = math.min(reservedLeft[item.itemName] or 0, item.quantity)
+		reservedLeft[item.itemName] = (reservedLeft[item.itemName] or 0) - skipped
+		if item.quantity - skipped > 0 then
+			table.insert(stacks, { item = item, itemDef = itemDef, quantity = item.quantity - skipped })
 		end
 	end
 
+	for slot = 1, HOTBAR_SIZE do
+		addStack(inventory.Hotbar[slot])
+	end
 	for slot = 1, BACKPACK_SIZE do
-		local item = inventory.Backpack[tostring(slot)]
-		if item then
-			local itemDef = ItemData.GetItem(item.itemName)
-			if itemDef and itemDef.fuelValue and itemDef.fuelValue >= requiredTier then
-				local multiplier = math.floor(itemDef.fuelValue / requiredTier)
-				effectiveTotal = effectiveTotal + (item.quantity * multiplier)
-				table.insert(sources, { id = item.id, quantity = item.quantity, multiplier = multiplier })
-			end
+		addStack(inventory.Backpack[tostring(slot)])
+	end
+
+	table.sort(stacks, function(a, b)
+		if a.itemDef.fuelValue ~= b.itemDef.fuelValue then
+			return a.itemDef.fuelValue < b.itemDef.fuelValue
 		end
+		return a.itemDef.name < b.itemDef.name
+	end)
+
+	local effectiveTotal = 0
+	local sources = {}
+	for _, stack in ipairs(stacks) do
+		local multiplier = math.floor(stack.itemDef.fuelValue / requiredTier)
+		effectiveTotal = effectiveTotal + (stack.quantity * multiplier)
+		table.insert(sources, { id = stack.item.id, quantity = stack.quantity, multiplier = multiplier })
 	end
 
 	return effectiveTotal, sources
 end
 
-local function hasRequiredInputs(player: Player, recipe, quantity: number): (boolean, string?)
+-- Ingredient quantities a recipe needs, by item name (fuel inputs excluded)
+local function getIngredientNeeds(recipe, quantity: number): {[string]: number}
+	local needs = {}
+	for _, input in ipairs(recipe.inputs) do
+		if not input.fuelTier then
+			needs[input.itemName] = (needs[input.itemName] or 0) + input.quantity * quantity
+		end
+	end
+	return needs
+end
+
+-- The single fuel item a craft burns from the inventory (older saved crafts only, station
+-- crafts burn the station's fuel): the cheapest fuel that covers the whole need on its own
+local function chooseFuelItem(inventory, fuelInput, quantity: number, reserved): string?
+	local needed = fuelInput.quantity * quantity
+	for _, fuel in ipairs(ItemData.GetFuelsByTier(fuelInput.fuelTier)) do
+		if findFuelByTier(inventory, fuelInput.fuelTier, reserved, fuel.name) >= needed then
+			return fuel.name
+		end
+	end
+	return nil
+end
+
+-- includeFuel: fuel inputs come from the inventory too (station crafts burn the station's fuel instead)
+local function hasRequiredInputs(player: Player, recipe, quantity: number, includeFuel: boolean?): (boolean, string?)
 	local inventory = InventoryService:GetInventory(player)
 	if not inventory then return false, "Cannot access inventory" end
+
+	-- Ingredients are kept out of the fuel count (Log for Charcoal, Coal for Steel)
+	local ingredientNeeds = getIngredientNeeds(recipe, quantity)
 
 	for _, input in ipairs(recipe.inputs) do
 		local needed = input.quantity * quantity
 		if input.fuelTier then
-			local total = findFuelByTier(inventory, input.fuelTier)
+			if not includeFuel then continue end
+			-- One fuel type per craft
+			local fuelItem = chooseFuelItem(inventory, input, quantity, ingredientNeeds)
+			local total = fuelItem and findFuelByTier(inventory, input.fuelTier, ingredientNeeds, fuelItem) or 0
 			if total < needed then
 				return false, string.format("Missing Tier %d fuel (need %d, have %d)", input.fuelTier, needed, total)
 			end
@@ -122,15 +164,30 @@ local function hasRequiredInputs(player: Player, recipe, quantity: number): (boo
 	return true
 end
 
-local function removeInputs(player: Player, recipe, quantity: number): boolean
+local function removeInputs(player: Player, recipe, quantity: number, includeFuel: boolean?): boolean
 	local inventory = InventoryService:GetInventory(player)
 	if not inventory then return false end
 
+	-- Ingredients first, then fuel from what is left
+	local orderedInputs = {}
 	for _, input in ipairs(recipe.inputs) do
+		if not input.fuelTier then table.insert(orderedInputs, input) end
+	end
+	for _, input in ipairs(recipe.inputs) do
+		if input.fuelTier and includeFuel then table.insert(orderedInputs, input) end
+	end
+
+	for _, input in ipairs(orderedInputs) do
 		local remaining = input.quantity * quantity
 
 		if input.fuelTier then
-			local _, sources = findFuelByTier(inventory, input.fuelTier)
+			-- Ingredients are already out: burn one fuel type from what is left
+			local fuelItem = chooseFuelItem(inventory, input, quantity, nil)
+			local sources = {}
+			if fuelItem then
+				local _, fuelSources = findFuelByTier(inventory, input.fuelTier, nil, fuelItem)
+				sources = fuelSources
+			end
 			for _, source in ipairs(sources) do
 				if remaining <= 0 then break end
 				local effectivePerUnit = source.multiplier
@@ -164,150 +221,298 @@ local function addOutputs(player: Player, recipe, quantity: number): boolean
 	return true
 end
 
-local function saveActiveCraft(player: Player, craftData)
+--|| Station Crafting ||--
+-- A station (Workbench, Furnace...) runs one craft at a time; stations craft in parallel.
+-- Inputs are taken when the craft starts. Every craftTime seconds one unit finishes and its
+-- result goes into the station's output slot (one stack). The player takes the results out by
+-- hand (CollectOutput). When the output slot is full the craft pauses until there is room.
+--
+-- Saved in PlayerData.Crafting, updated in place (the source of truth):
+--   ActiveCrafts[blueprintId] = { recipeId, quantity, doneUnits, unitStartedAt }
+--     unitStartedAt: os.time() the current unit started, nil while paused (unit done, output full)
+--   Outputs[blueprintId] = { itemName, quantity }
+--   Fuels[blueprintId] = { itemName, quantity }  -- the Furnace's fuel slot (one fuel type, one stack),
+--     filled by the player (AddFuel), stays there until burned or taken out (RemoveFuel)
+
+local function getCraftingData(player: Player)
 	local playerData = DataService:GetData(player)
-	if not playerData then return end
-	playerData.Crafting.ActiveCraft = craftData
+	if not playerData then return nil end
+	local crafting = playerData.Crafting
+	crafting.ActiveCrafts = crafting.ActiveCrafts or {}
+	crafting.Outputs = crafting.Outputs or {}
+	crafting.Fuels = crafting.Fuels or {}
+	return crafting
 end
 
-local function clearSavedCraft(player: Player)
-	local playerData = DataService:GetData(player)
-	if not playerData then return end
-	playerData.Crafting.ActiveCraft = {}
+local function getMaxStack(itemName: string): number
+	local itemConfig = ItemData.GetItem(itemName)
+	if not itemConfig then return 0 end
+	if itemConfig.stackable == false then return 1 end
+	return itemConfig.maxStack or 64
 end
 
-local startCraftExecution -- forward declaration
-
--- Deliver a completed craft: consume inputs, give outputs, clean up.
--- Returns true on success, false on failure (with reason string).
-local function deliverCraft(self, player: Player, craftEntry): (boolean, string?)
-	local recipe = craftEntry.recipe
-	local qty = craftEntry.qty
-	local blueprintId = craftEntry.blueprintId
-
-	local bp = BlueprintService:GetBlueprint(player, blueprintId)
-	if not bp or not bp:CanPlayerUse(player.UserId) then
-		return false, "Station no longer available"
-	end
-
-	local stillHasInputs, missingReason = hasRequiredInputs(player, recipe, qty)
-	if not stillHasInputs then
-		return false, missingReason or "Materials no longer available"
-	end
-
-	if not removeInputs(player, recipe, qty) then
-		return false, "Failed to consume materials"
-	end
-
-	if not addOutputs(player, recipe, qty) then
-		return false, "Inventory full"
-	end
-
-	return true
+-- Whether the station's output slot can take `quantity` more of itemName
+local function outputHasRoom(crafting, blueprintId: string, itemName: string, quantity: number): boolean
+	local output = crafting.Outputs[blueprintId]
+	if output and output.itemName ~= itemName then return false end
+	return (output and output.quantity or 0) + quantity <= getMaxStack(itemName)
 end
 
--- Called when the timer fires. If the player has the right session open, deliver
--- immediately. Otherwise mark the craft as ready and wait for them to open it.
-local function onTimerExpired(self, player: Player, craftEntry)
-	if activeCrafts[player] ~= craftEntry then return end
-
-	-- Stop the progress loop — the bar is now full.
-	if craftEntry.progressThread then
-		task.cancel(craftEntry.progressThread)
-		craftEntry.progressThread = nil
-	end
-	craftEntry.craftThread = nil
-
-	local session = sessions[player]
-	local blueprintOpen = session and session.blueprintId == craftEntry.blueprintId
-
-	if blueprintOpen then
-		-- Player is watching — deliver right away.
-		local success, reason = deliverCraft(self, player, craftEntry)
-
-		activeCrafts[player] = nil
-		clearSavedCraft(player)
-		BlueprintService.Client.CraftingProgressCleared:Fire(player, craftEntry.blueprintId)
-
-		if success then
-			self.Client.CraftCompleted:Fire(player, craftEntry.recipe.id, craftEntry.blueprintId)
-		else
-			self.Client.CraftFailed:Fire(player, reason)
-		end
+local function addToOutput(crafting, blueprintId: string, itemName: string, quantity: number)
+	local output = crafting.Outputs[blueprintId]
+	if output then
+		output.quantity = output.quantity + quantity
 	else
-		-- Player isn't watching — mark ready, leave billboard frozen at 100%.
-		craftEntry.isReady = true
-		self.Client.CraftReady:Fire(player, craftEntry.blueprintId, craftEntry.recipe.id)
+		crafting.Outputs[blueprintId] = { itemName = itemName, quantity = quantity }
 	end
 end
 
-startCraftExecution = function(self, player: Player, blueprintId: string, recipe, qty: number, craftStartedAt: number, craftDuration: number)
-	local craftEntry = {
-		blueprintId = blueprintId,
-		recipe = recipe,
-		qty = qty,
-		startedAt = craftStartedAt,
-		duration = craftDuration,
-		isReady = false,
-		craftThread = nil,
-		progressThread = nil,
-	}
-	activeCrafts[player] = craftEntry
+-- How many of itemName (up to quantity) fit in the inventory
+local function getFittingAmount(player: Player, itemName: string, quantity: number): number
+	local low, high = 0, quantity
+	while low < high do
+		local mid = math.ceil((low + high) / 2)
+		if InventoryService:CanAddItem(player, itemName, mid) then
+			low = mid
+		else
+			high = mid - 1
+		end
+	end
+	return low
+end
 
-	-- Progress broadcast loop — keeps billboard alive whether or not the UI is open.
-	craftEntry.progressThread = task.spawn(function()
-		while true do
-			task.wait(PROGRESS_TICK)
-			if activeCrafts[player] ~= craftEntry then break end
+-- Gives items to the player; what doesn't fit is dropped in front of them
+local function giveOrDrop(player: Player, itemName: string, quantity: number)
+	local fitting = getFittingAmount(player, itemName, quantity)
+	if fitting > 0 then
+		InventoryService:AddItem(player, itemName, fitting)
+	end
+	if quantity > fitting then
+		DroppedItemService:DropItem(player, itemName, quantity - fitting)
+	end
+end
 
-			local elapsed = os.time() - craftStartedAt
-			local progress = math.clamp(elapsed / craftDuration, 0, 1)
-			local secsRemaining = math.max(0, craftDuration - elapsed)
+-- Fuel units the station's fuel slot gives for a tier (0 when its fuel is too weak)
+local function getStationFuelUnits(crafting, blueprintId: string, fuelTier: number): number
+	local fuel = crafting.Fuels[blueprintId]
+	local itemDef = fuel and ItemData.GetItem(fuel.itemName)
+	if not (itemDef and itemDef.fuelValue and itemDef.fuelValue >= fuelTier) then return 0 end
+	return fuel.quantity * math.floor(itemDef.fuelValue / fuelTier)
+end
 
-			BlueprintService.Client.CraftingProgressUpdated:Fire(player, blueprintId, progress, secsRemaining)
+-- Burns the fuel of `quantity` crafts from the station's fuel slot (checked beforehand)
+local function burnStationFuel(crafting, blueprintId: string, recipe, quantity: number)
+	for _, input in ipairs(recipe.inputs) do
+		if input.fuelTier then
+			local fuel = crafting.Fuels[blueprintId]
+			local multiplier = math.floor(ItemData.GetItem(fuel.itemName).fuelValue / input.fuelTier)
+			fuel.quantity = fuel.quantity - math.ceil(input.quantity * quantity / multiplier)
+			if fuel.quantity <= 0 then
+				crafting.Fuels[blueprintId] = nil
+			end
+		end
+	end
+end
 
-			-- Stop once full — onTimerExpired will handle delivery.
-			if progress >= 1 then break end
+-- Why the station's fuel can't cover `quantity` crafts, nil when it can
+local function getMissingFuelReason(crafting, blueprintId: string, recipe, quantity: number): string?
+	for _, input in ipairs(recipe.inputs) do
+		if input.fuelTier then
+			local needed = input.quantity * quantity
+			local units = getStationFuelUnits(crafting, blueprintId, input.fuelTier)
+			if units < needed then
+				return string.format("Not enough Tier %d fuel (need %d, have %d)", input.fuelTier, needed, units)
+			end
+		end
+	end
+	return nil
+end
+
+-- Whether the station's recipes burn fuel (the Furnace)
+local function stationUsesFuel(stationType: string): boolean
+	for _, recipe in pairs(Recipes.GetRecipesUsableAt(stationType)) do
+		for _, input in ipairs(recipe.inputs) do
+			if input.fuelTier then return true end
+		end
+	end
+	return false
+end
+
+-- What the client needs to show a station: { craft?, output?, fuel? }
+local function getStationState(crafting, blueprintId: string)
+	local craft = crafting.ActiveCrafts[blueprintId]
+	local recipe = craft and Recipes.GetRecipe(craft.recipeId)
+	local state = { output = crafting.Outputs[blueprintId], fuel = crafting.Fuels[blueprintId] }
+	if craft and recipe then
+		state.craft = {
+			recipeId = craft.recipeId,
+			quantity = craft.quantity,
+			doneUnits = craft.doneUnits,
+			unitTime = recipe.craftTime,
+			unitElapsed = craft.unitStartedAt and os.time() - craft.unitStartedAt or nil,
+			paused = craft.unitStartedAt == nil,
+		}
+	end
+	return state
+end
+
+-- Moves every unit finished since unitStartedAt into the output slot (offline time included).
+-- Pauses the craft when the output slot is full, ends it once every unit is done.
+local function advanceCraft(crafting, blueprintId: string)
+	local craft = crafting.ActiveCrafts[blueprintId]
+	if not craft then return end
+
+	local recipe = Recipes.GetRecipe(craft.recipeId)
+	if not recipe then
+		crafting.ActiveCrafts[blueprintId] = nil
+		return
+	end
+
+	local output = recipe.outputs[1]
+	local now = os.time()
+	while craft.unitStartedAt and craft.doneUnits < craft.quantity and now - craft.unitStartedAt >= recipe.craftTime do
+		if not outputHasRoom(crafting, blueprintId, output.itemName, output.quantity) then
+			craft.unitStartedAt = nil
+			break
+		end
+		addToOutput(crafting, blueprintId, output.itemName, output.quantity)
+		craft.doneUnits = craft.doneUnits + 1
+		craft.unitStartedAt = craft.unitStartedAt + recipe.craftTime
+	end
+
+	if craft.doneUnits >= craft.quantity then
+		crafting.ActiveCrafts[blueprintId] = nil
+	end
+end
+
+local function cancelTimer(player: Player, blueprintId: string)
+	local timers = craftTimers[player]
+	if timers and timers[blueprintId] then
+		task.cancel(timers[blueprintId])
+		timers[blueprintId] = nil
+	end
+end
+
+-- Advances the station's craft, sends its state to the client and waits for the next unit
+local function updateStation(self, player: Player, blueprintId: string)
+	cancelTimer(player, blueprintId)
+
+	local crafting = getCraftingData(player)
+	if not crafting then return end
+
+	advanceCraft(crafting, blueprintId)
+	self.Client.StationStateUpdated:Fire(player, blueprintId, getStationState(crafting, blueprintId))
+
+	local craft = crafting.ActiveCrafts[blueprintId]
+	if not (craft and craft.unitStartedAt) then return end
+
+	local recipe = Recipes.GetRecipe(craft.recipeId)
+	local waitTime = math.max(0, craft.unitStartedAt + recipe.craftTime - os.time())
+	craftTimers[player] = craftTimers[player] or {}
+	craftTimers[player][blueprintId] = task.delay(waitTime, function()
+		craftTimers[player][blueprintId] = nil
+		if player.Parent then
+			updateStation(self, player, blueprintId)
 		end
 	end)
+end
 
-	-- Completion timer.
-	local remaining = math.max(0, craftDuration - (os.time() - craftStartedAt))
-	if remaining <= 0 then
-		craftEntry.craftThread = task.spawn(function()
-			onTimerExpired(self, player, craftEntry)
-		end)
-	else
-		craftEntry.craftThread = task.delay(remaining, function()
-			onTimerExpired(self, player, craftEntry)
-		end)
+-- The station is gone (picked up, broken): give back its output, its fuel slot and the
+-- ingredients of the units not crafted yet (fuel already burned is lost)
+local function releaseStation(self, player: Player, blueprintId: string)
+	cancelTimer(player, blueprintId)
+
+	local crafting = getCraftingData(player)
+	if not crafting then return end
+
+	advanceCraft(crafting, blueprintId)
+	local craft = crafting.ActiveCrafts[blueprintId]
+	local recipe = craft and Recipes.GetRecipe(craft.recipeId)
+	if recipe then
+		for itemName, amount in pairs(getIngredientNeeds(recipe, craft.quantity - craft.doneUnits)) do
+			giveOrDrop(player, itemName, amount)
+		end
 	end
+	crafting.ActiveCrafts[blueprintId] = nil
+
+	local output = crafting.Outputs[blueprintId]
+	if output then
+		giveOrDrop(player, output.itemName, output.quantity)
+		self.ItemCrafted:Fire(player, output.itemName, output.quantity)
+		crafting.Outputs[blueprintId] = nil
+	end
+
+	local fuel = crafting.Fuels[blueprintId]
+	if fuel then
+		giveOrDrop(player, fuel.itemName, fuel.quantity)
+		crafting.Fuels[blueprintId] = nil
+	end
+end
+
+-- Crafts saved in an older format (whole craft delivered at the end, maybe inputs not taken yet)
+local function migrateSavedCraft(player: Player, savedCraft)
+	local recipe = savedCraft.recipeId and Recipes.GetRecipe(savedCraft.recipeId)
+	if not recipe then return nil end
+
+	local quantity = savedCraft.quantity or 1
+	if not savedCraft.inputsConsumed then
+		if not hasRequiredInputs(player, recipe, quantity, true) or not removeInputs(player, recipe, quantity, true) then
+			return nil
+		end
+	end
+
+	return {
+		recipeId = savedCraft.recipeId,
+		quantity = quantity,
+		doneUnits = 0,
+		unitStartedAt = savedCraft.startedAt or os.time(),
+	}
+end
+
+local function getUsableStation(player: Player, blueprintId: string)
+	local blueprint = BlueprintService:GetBlueprint(player, blueprintId)
+	if blueprint and blueprint:CanPlayerUse(player.UserId) then
+		return blueprint
+	end
+	return nil
 end
 
 --|| Public Functions ||--
 
--- Called by BlueprintService after LoadPlayerBlueprints so the billboard appears
--- immediately on join without needing the player to open the UI first.
+-- Called by BlueprintService after LoadPlayerBlueprints: catches up offline time and shows
+-- every station's billboard right away, without opening the UI first.
 function CraftingService:ResumePlayerCraft(player: Player)
-	if activeCrafts[player] then return end
+	local crafting = getCraftingData(player)
+	if not crafting then return end
 
-	local playerData = DataService:GetData(player)
-	local savedCraft = playerData and playerData.Crafting and playerData.Crafting.ActiveCraft
-	if not (savedCraft and savedCraft.blueprintId and savedCraft.recipeId) then return end
+	-- Older saves kept a single craft in ActiveCraft
+	local legacy = crafting.ActiveCraft
+	if legacy and legacy.blueprintId then
+		crafting.ActiveCrafts[legacy.blueprintId] = legacy
+	end
+	crafting.ActiveCraft = {}
 
-	local recipe = Recipes.GetRecipe(savedCraft.recipeId)
-	if not recipe then
-		clearSavedCraft(player)
-		return
+	local blueprintIds = {}
+	for blueprintId, savedCraft in pairs(crafting.ActiveCrafts) do
+		if savedCraft.doneUnits == nil then
+			crafting.ActiveCrafts[blueprintId] = migrateSavedCraft(player, savedCraft)
+		end
+		blueprintIds[blueprintId] = true
+	end
+	for blueprintId in pairs(crafting.Outputs) do
+		blueprintIds[blueprintId] = true
+	end
+	for blueprintId in pairs(crafting.Fuels) do
+		blueprintIds[blueprintId] = true
 	end
 
-	if not BlueprintService:GetBlueprint(player, savedCraft.blueprintId) then
-		clearSavedCraft(player)
-		return
+	for blueprintId in pairs(blueprintIds) do
+		if BlueprintService:GetBlueprint(player, blueprintId) then
+			updateStation(self, player, blueprintId)
+		else
+			releaseStation(self, player, blueprintId)
+		end
 	end
-
-	local qty = savedCraft.quantity or 1
-	startCraftExecution(self, player, savedCraft.blueprintId, recipe, qty, savedCraft.startedAt, savedCraft.duration)
 end
 
 function CraftingService:StartSession(player: Player, blueprintId: string)
@@ -326,34 +531,15 @@ function CraftingService:StartSession(player: Player, blueprintId: string)
 	end
 
 	local stationType = blueprint.BlueprintType
-	local recipes = Recipes.GetRecipesForStation(stationType)
+	local recipes = Recipes.GetRecipesUsableAt(stationType)
 
 	sessions[player] = {
 		blueprintId = blueprintId,
 		stationType = stationType,
 	}
 
-	local craft = activeCrafts[player]
-
-	-- Craft is ready (timer expired while UI was closed) — deliver now.
-	if craft and craft.blueprintId == blueprintId and craft.isReady then
-		local success, reason = deliverCraft(self, player, craft)
-
-		activeCrafts[player] = nil
-		clearSavedCraft(player)
-		BlueprintService.Client.CraftingProgressCleared:Fire(player, blueprintId)
-
-		if success then
-			self.Client.CraftCompleted:Fire(player, craft.recipe.id, blueprintId)
-		else
-			self.Client.CraftFailed:Fire(player, reason)
-		end
-
-	-- Craft is still running — tell client so bar shows the right position.
-	elseif craft and craft.blueprintId == blueprintId and not craft.isReady then
-		local elapsed = os.time() - craft.startedAt
-		self.Client.CraftStarted:Fire(player, craft.recipe.id, craft.duration, elapsed)
-	end
+	-- Results are never handed over here: the player takes them from the output slot
+	updateStation(self, player, blueprintId)
 
 	self.Client.SessionStarted:Fire(player, recipes)
 	return { success = true, stationType = stationType, recipes = recipes }
@@ -363,9 +549,15 @@ function CraftingService:EndSession(player: Player)
 	if not sessions[player] then return end
 	sessions[player] = nil
 	self.Client.SessionEnded:Fire(player)
-	-- activeCrafts[player] intentionally untouched — craft keeps running / stays ready.
+	-- Station crafts intentionally untouched — they keep running.
 end
 
+local function refuseCraft(self, player: Player, reason: string, blueprintId: string?)
+	self.Client.CraftFailed:Fire(player, reason, blueprintId)
+	return { success = false, reason = reason }
+end
+
+-- Ingredients come from the inventory, fuel from the station's fuel slot
 function CraftingService:CraftItem(player: Player, recipeId: string, quantity: number?)
 	local session = sessions[player]
 	if not session then
@@ -378,8 +570,15 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 	end
 	lastCraftTime[player] = now
 
-	if activeCrafts[player] then
-		return { success = false, reason = "Already crafting" }
+	local blueprintId = session.blueprintId
+	local crafting = getCraftingData(player)
+	if not crafting then
+		return { success = false, reason = "Cannot access crafting data" }
+	end
+
+	-- One craft at a time per station; other stations craft in parallel
+	if crafting.ActiveCrafts[blueprintId] then
+		return refuseCraft(self, player, "Already crafting", blueprintId)
 	end
 
 	local qty = math.clamp(math.floor(quantity or 1), 1, 99)
@@ -389,52 +588,191 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 		return { success = false, reason = "Invalid recipe" }
 	end
 
-	if recipe.stationType ~= session.stationType then
+	if not Recipes.CanCraftAt(recipe, session.stationType) then
 		return { success = false, reason = "Recipe requires a different station" }
 	end
 
-	local blueprint = BlueprintService:GetBlueprint(player, session.blueprintId)
-	if not blueprint or not blueprint:CanPlayerUse(player.UserId) then
+	if not getUsableStation(player, blueprintId) then
 		sessions[player] = nil
 		self.Client.SessionEnded:Fire(player)
 		return { success = false, reason = "Station no longer available" }
 	end
 
+	-- Backpack recipes stay instant at a station, like in the backpack
+	local output = recipe.outputs[1]
+	local isInstant = recipe.stationType == "Inventory" or (recipe.craftTime or 0) <= 0
+
+	-- The output slot must be empty or hold the same item (an instant craft needs room for all of it)
+	local neededRoom = isInstant and output.quantity * qty or output.quantity
+	if not outputHasRoom(crafting, blueprintId, output.itemName, neededRoom) then
+		return refuseCraft(self, player, "Take the result out first", blueprintId)
+	end
+
 	local hasInputs, missingReason = hasRequiredInputs(player, recipe, qty)
 	if not hasInputs then
-		self.Client.CraftFailed:Fire(player, missingReason)
-		return { success = false, reason = missingReason }
+		return refuseCraft(self, player, missingReason, blueprintId)
 	end
 
-	local craftTime = (recipe.craftTime or 0) * qty
-
-	if craftTime <= 0 then
-		if not removeInputs(player, recipe, qty) then
-			self.Client.CraftFailed:Fire(player, "Failed to consume materials")
-			return { success = false, reason = "Failed to consume materials" }
-		end
-		if not addOutputs(player, recipe, qty) then
-			self.Client.CraftFailed:Fire(player, "Inventory full")
-			return { success = false, reason = "Inventory full" }
-		end
-		self.Client.CraftCompleted:Fire(player, recipeId, session.blueprintId)
-		return { success = true }
+	local missingFuelReason = getMissingFuelReason(crafting, blueprintId, recipe, qty)
+	if missingFuelReason then
+		return refuseCraft(self, player, missingFuelReason, blueprintId)
 	end
 
-	local craftStartedAt = os.time()
+	-- Take the inputs now: they can't be used elsewhere while the craft runs
+	if not removeInputs(player, recipe, qty) then
+		return refuseCraft(self, player, "Failed to consume materials", blueprintId)
+	end
+	burnStationFuel(crafting, blueprintId, recipe, qty)
 
-	saveActiveCraft(player, {
-		blueprintId = session.blueprintId,
-		recipeId = recipeId,
-		quantity = qty,
-		startedAt = craftStartedAt,
-		duration = craftTime,
-	})
+	if isInstant then
+		addToOutput(crafting, blueprintId, output.itemName, output.quantity * qty)
+	else
+		crafting.ActiveCrafts[blueprintId] = {
+			recipeId = recipeId,
+			quantity = qty,
+			doneUnits = 0,
+			unitStartedAt = os.time(),
+		}
+	end
 
-	self.Client.CraftStarted:Fire(player, recipeId, craftTime, 0)
-	startCraftExecution(self, player, session.blueprintId, recipe, qty, craftStartedAt, craftTime)
+	updateStation(self, player, blueprintId)
+	return { success = true }
+end
 
-	return { success = true, crafting = true }
+-- Moves the station's output into the inventory (as much as fits)
+function CraftingService:CollectOutput(player: Player, blueprintId: string)
+	if not getUsableStation(player, blueprintId) then
+		return { success = false, reason = "Station not available" }
+	end
+
+	local crafting = getCraftingData(player)
+	local output = crafting and crafting.Outputs[blueprintId]
+	if not output then
+		return { success = false, reason = "Nothing to collect" }
+	end
+
+	local amount = getFittingAmount(player, output.itemName, output.quantity)
+	if amount <= 0 or not InventoryService:AddItem(player, output.itemName, amount) then
+		return refuseCraft(self, player, "Inventory full", blueprintId)
+	end
+
+	output.quantity = output.quantity - amount
+	if output.quantity <= 0 then
+		crafting.Outputs[blueprintId] = nil
+	end
+	self.ItemCrafted:Fire(player, output.itemName, amount)
+
+	-- A craft paused on a full output slot goes on: its finished unit comes out first
+	local craft = crafting.ActiveCrafts[blueprintId]
+	if craft and not craft.unitStartedAt then
+		local recipe = Recipes.GetRecipe(craft.recipeId)
+		craft.unitStartedAt = os.time() - (recipe and recipe.craftTime or 0)
+	end
+
+	updateStation(self, player, blueprintId)
+	return { success = true, collected = amount }
+end
+
+-- Stops the station's craft: finished units stay in the output slot, the ingredients of the
+-- others come back (the fuel is burned)
+function CraftingService:CancelCraft(player: Player, blueprintId: string)
+	if not getUsableStation(player, blueprintId) then
+		return { success = false, reason = "Station not available" }
+	end
+
+	local crafting = getCraftingData(player)
+	if not (crafting and crafting.ActiveCrafts[blueprintId]) then
+		return { success = false, reason = "Nothing to cancel" }
+	end
+
+	cancelTimer(player, blueprintId)
+	advanceCraft(crafting, blueprintId)
+
+	local craft = crafting.ActiveCrafts[blueprintId]
+	local recipe = craft and Recipes.GetRecipe(craft.recipeId)
+	if recipe then
+		for itemName, amount in pairs(getIngredientNeeds(recipe, craft.quantity - craft.doneUnits)) do
+			giveOrDrop(player, itemName, amount)
+		end
+	end
+	crafting.ActiveCrafts[blueprintId] = nil
+
+	updateStation(self, player, blueprintId)
+	return { success = true }
+end
+
+-- Puts up to `quantity` of a fuel item from the inventory into the station's fuel slot (one
+-- stack). A different fuel already there goes back to the inventory first (one fuel type).
+function CraftingService:AddFuel(player: Player, blueprintId: string, itemName: string, quantity: number)
+	if type(blueprintId) ~= "string" or type(itemName) ~= "string" or type(quantity) ~= "number" then
+		return { success = false, reason = "Invalid request" }
+	end
+
+	local blueprint = getUsableStation(player, blueprintId)
+	if not blueprint or not stationUsesFuel(blueprint.BlueprintType) then
+		return { success = false, reason = "Station not available" }
+	end
+
+	local itemDef = ItemData.GetItem(itemName)
+	if not (itemDef and itemDef.fuelValue) then
+		return refuseCraft(self, player, "This item is not a fuel", blueprintId)
+	end
+
+	local crafting = getCraftingData(player)
+	local inventory = InventoryService:GetInventory(player)
+	if not (crafting and inventory) then
+		return { success = false, reason = "Cannot access data" }
+	end
+
+	local fuel = crafting.Fuels[blueprintId]
+	local inSlot = fuel and fuel.itemName == itemName and fuel.quantity or 0
+	local owned, sources = findItemsByName(inventory, itemName)
+	local amount = math.min(math.floor(quantity), owned, getMaxStack(itemName) - inSlot)
+	if amount <= 0 then
+		return refuseCraft(self, player, owned <= 0 and "Missing " .. itemName or "Fuel slot full", blueprintId)
+	end
+
+	if fuel and fuel.itemName ~= itemName then
+		giveOrDrop(player, fuel.itemName, fuel.quantity)
+	end
+
+	local remaining = amount
+	for _, source in ipairs(sources) do
+		if remaining <= 0 then break end
+		local toRemove = math.min(remaining, source.quantity)
+		InventoryService:RemoveItem(player, source.id, toRemove)
+		remaining = remaining - toRemove
+	end
+
+	crafting.Fuels[blueprintId] = { itemName = itemName, quantity = inSlot + amount }
+	updateStation(self, player, blueprintId)
+	return { success = true, added = amount }
+end
+
+-- Takes the station's fuel back into the inventory (as much as fits)
+function CraftingService:RemoveFuel(player: Player, blueprintId: string)
+	if not getUsableStation(player, blueprintId) then
+		return { success = false, reason = "Station not available" }
+	end
+
+	local crafting = getCraftingData(player)
+	local fuel = crafting and crafting.Fuels[blueprintId]
+	if not fuel then
+		return { success = false, reason = "No fuel" }
+	end
+
+	local amount = getFittingAmount(player, fuel.itemName, fuel.quantity)
+	if amount <= 0 or not InventoryService:AddItem(player, fuel.itemName, amount) then
+		return refuseCraft(self, player, "Inventory full", blueprintId)
+	end
+
+	fuel.quantity = fuel.quantity - amount
+	if fuel.quantity <= 0 then
+		crafting.Fuels[blueprintId] = nil
+	end
+
+	updateStation(self, player, blueprintId)
+	return { success = true, removed = amount }
 end
 
 function CraftingService:GetSession(player: Player)
@@ -496,6 +834,22 @@ function CraftingService.Client:CraftItem(player: Player, recipeId: string, quan
 	return self.Server:CraftItem(player, recipeId, quantity)
 end
 
+function CraftingService.Client:AddFuel(player: Player, blueprintId: string, itemName: string, quantity: number)
+	return self.Server:AddFuel(player, blueprintId, itemName, quantity)
+end
+
+function CraftingService.Client:RemoveFuel(player: Player, blueprintId: string)
+	return self.Server:RemoveFuel(player, blueprintId)
+end
+
+function CraftingService.Client:CollectOutput(player: Player, blueprintId: string)
+	return self.Server:CollectOutput(player, blueprintId)
+end
+
+function CraftingService.Client:CancelCraft(player: Player, blueprintId: string)
+	return self.Server:CancelCraft(player, blueprintId)
+end
+
 function CraftingService.Client:CraftInventoryItem(player: Player, recipeId: string, quantity: number?)
 	return self.Server:CraftInventoryItem(player, recipeId, quantity)
 end
@@ -506,16 +860,25 @@ function CraftingService:KnitStart()
 	BlueprintService = Knit.GetService("BlueprintService")
 	InventoryService = Knit.GetService("InventoryService")
 	DataService = Knit.GetService("DataService")
+	DroppedItemService = Knit.GetService("DroppedItemService")
+
+	-- A station picked up or broken gives back its output, fuel and unused ingredients
+	BlueprintService.BlueprintChanged:Connect(function(player, blueprintId)
+		if BlueprintService:GetBlueprint(player, blueprintId) then return end
+
+		local crafting = getCraftingData(player)
+		if crafting and (crafting.ActiveCrafts[blueprintId] or crafting.Outputs[blueprintId] or crafting.Fuels[blueprintId]) then
+			releaseStation(self, player, blueprintId)
+		end
+	end)
 
 	Players.PlayerRemoving:Connect(function(player)
 		sessions[player] = nil
 
-		local craft = activeCrafts[player]
-		if craft then
-			if craft.craftThread then task.cancel(craft.craftThread) end
-			if craft.progressThread then task.cancel(craft.progressThread) end
-			activeCrafts[player] = nil
+		for _, thread in pairs(craftTimers[player] or {}) do
+			task.cancel(thread)
 		end
+		craftTimers[player] = nil
 
 		lastCraftTime[player] = nil
 	end)

@@ -14,6 +14,11 @@ CraftingPoolActions.removeFromCraftingPool = Rodux.makeActionCreator("removeFrom
 	return { itemName = itemName }
 end)
 
+-- Replace the pool (a recipe click keeps what fits and puts the rest back)
+CraftingPoolActions.setCraftingPool = Rodux.makeActionCreator("setCraftingPool", function(pool)
+	return { pool = pool }
+end)
+
 -- Clear entire crafting pool (on craft or UI close)
 CraftingPoolActions.clearCraftingPool = Rodux.makeActionCreator("clearCraftingPool", function()
 	return {}

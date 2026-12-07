@@ -106,8 +106,12 @@ function ItemData.GetFuelsByTier(minTier: number): {any}
 			table.insert(fuels, itemConfig)
 		end
 	end
+	-- Cheapest first, ties by name: CraftingService burns fuel in this same order
 	table.sort(fuels, function(a, b)
-		return a.fuelValue < b.fuelValue
+		if a.fuelValue ~= b.fuelValue then
+			return a.fuelValue < b.fuelValue
+		end
+		return a.name < b.name
 	end)
 	return fuels
 end

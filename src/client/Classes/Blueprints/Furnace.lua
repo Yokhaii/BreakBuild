@@ -10,7 +10,10 @@ setmetatable(Furnace, { __index = ClientBaseBlueprint })
 function Furnace.new(data)
 	local self = ClientBaseBlueprint.new(data)
 	setmetatable(self, Furnace)
-	self._fireActive = false
+	-- Fire part and light we turned on. With streaming they can unload and come back as
+	-- new instances (emitters off again) while the model stays, so they are re-checked each tick.
+	self._firePart = nil
+	self._fireLight = nil
 	return self
 end
 
@@ -28,14 +31,32 @@ local function setFireEnabled(model, enabled: boolean)
 end
 
 function Furnace:OnCrafting(progress: number)
-	if self._fireActive then return end
-	self._fireActive = true
-	setFireEnabled(self.Model, true)
+	local model = self:_GetLiveModel()
+	if not model then return end
+
+	local firePart = model:FindFirstChild("Fire", true)
+	local light = model:FindFirstChildWhichIsA("Light", true)
+	if firePart == self._firePart and light == self._fireLight then return end
+
+	self._firePart = firePart
+	self._fireLight = light
+	setFireEnabled(model, true)
+end
+
+function Furnace:_StopFire()
+	setFireEnabled(self:_GetLiveModel(), false)
+	self._firePart = nil
+	self._fireLight = nil
 end
 
 function Furnace:OnCraftReceived()
-	self._fireActive = false
-	setFireEnabled(self.Model, false)
+	self:_StopFire()
+end
+
+-- The billboard goes away when the station has nothing left (no craft, no output)
+function Furnace:HideCraftingProgress()
+	ClientBaseBlueprint.HideCraftingProgress(self)
+	self:_StopFire()
 end
 
 function Furnace:_OnInteract(player)

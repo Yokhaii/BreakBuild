@@ -55,6 +55,15 @@ return {
 	MaterialTextColor = Color3.fromRGB(0, 0, 0),
 	MaterialFont = Font.fromEnum(Enum.Font.GothamMedium),
 
+	-- Fuel (shown after the ingredients, past a divider, with a flame badge)
+	FuelLayoutOrderOffset = 100,
+	FuelDividerSize = UDim2.new(0, 2, 0.7, 0),
+	FuelDividerColor = Color3.fromRGB(60, 60, 60),
+	FuelDividerTransparency = 0.5,
+	FuelBadgeText = "\240\159\148\165",
+	FuelBadgeSize = UDim2.fromScale(0.22, 0.55),
+	FuelBadgePosition = UDim2.fromScale(0.05, 0.2),
+
 	-- Remove button
 	RemoveButtonSize = UDim2.fromScale(1, 0.455),
 	RemoveButtonPosition = UDim2.fromScale(0.96, 0.5),

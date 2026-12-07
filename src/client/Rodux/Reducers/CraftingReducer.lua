@@ -2,36 +2,31 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rodux = require(ReplicatedStorage.Packages.Rodux)
 
 local defaultState = {
-	ActiveSession = nil, -- { blueprintId, stationType, recipes }
-	CurrentCraft = nil, -- { recipeId, startedAt, craftTime }
+	ActiveSession = nil, -- { blueprintId, stationType, recipes, tier }
+	StationStates = {}, -- { [blueprintId]: { craft?, output?, receivedAt } } every station, see StationCraft
 }
 
 local CraftingReducer = Rodux.createReducer(defaultState, {
 	setSession = function(state, action)
 		return {
 			ActiveSession = action.session,
-			CurrentCraft = nil,
+			StationStates = state.StationStates,
 		}
 	end,
 
 	clearSession = function(state, action)
 		return {
 			ActiveSession = nil,
-			CurrentCraft = nil,
+			StationStates = state.StationStates,
 		}
 	end,
 
-	setCraftInProgress = function(state, action)
+	setStationState = function(state, action)
+		local stationStates = table.clone(state.StationStates)
+		stationStates[action.blueprintId] = action.state
 		return {
 			ActiveSession = state.ActiveSession,
-			CurrentCraft = action.craftData,
-		}
-	end,
-
-	clearCraft = function(state, action)
-		return {
-			ActiveSession = state.ActiveSession,
-			CurrentCraft = nil,
+			StationStates = stationStates,
 		}
 	end,
 })

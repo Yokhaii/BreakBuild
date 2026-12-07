@@ -34,6 +34,10 @@ local function craftingPoolReducer(state, action)
 		return {
 			Pool = newPool,
 		}
+	elseif action.type == "setCraftingPool" then
+		return {
+			Pool = action.pool,
+		}
 	elseif action.type == "clearCraftingPool" then
 		return {
 			Pool = {},

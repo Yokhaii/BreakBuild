@@ -46,10 +46,11 @@ return {
 		id = "SteelIngot",
 		displayName = "Steel Ingot",
 		stationType = "Furnace",
-		craftTime = 15,
+		craftTime = 300,
 		order = 4,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 2 },
+			{ itemName = "Coal", quantity = 1 },
 			{ fuelTier = 2, quantity = 4 },
 		},
 		outputs = {

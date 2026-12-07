@@ -239,15 +239,12 @@ local function Backpack(props, hooks)
 	local function handleInventoryCraft(recipe, craftCount)
 		-- NEW: Craft from pool (recipe auto-matched from pool contents)
 		local CraftingController = Knit.GetController("CraftingController")
-		local Store = require(Client.Rodux.Store)
-		local CraftingPoolActions = require(Client.Rodux.Actions.CraftingPoolActions)
 
 		if CraftingController then
 			-- Inventory crafting is instant (no timer needed)
 			-- Recipe is passed from TopPanel (auto-matched)
+			-- The controller empties the pool once the server answered
 			CraftingController:CraftInventoryItem(recipe.id, craftCount)
-			-- Clear crafting pool after successful craft
-			Store:dispatch(CraftingPoolActions.clearCraftingPool())
 			-- Clear selected recipe and reset count
 			setSelectedInventoryRecipe(nil)
 			setInventoryCraftCount(1)

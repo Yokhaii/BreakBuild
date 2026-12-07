@@ -22,6 +22,7 @@ TutorialData.Hints = {
 	SelectRecipeCount = "Click the %s recipe (%d/%d)", -- Add every input to the pool, one click each
 	ClickCraft = "Click CRAFT",
 	WaitForCraft = "Crafting...",
+	CollectCraft = "Click the %s to take it",
 	EquipBlocks = "Equip your %s",
 	FillBlueprint = "Click the blueprint to fill it with your %s",
 	OpenStation = "Click your %s",

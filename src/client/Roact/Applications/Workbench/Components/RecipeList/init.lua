@@ -17,6 +17,12 @@ local function RecipeList(props, hooks)
 		table.insert(sortedRecipes, { id = recipeId, recipe = recipe })
 	end
 	table.sort(sortedRecipes, function(a, b)
+		-- Workbench recipes first, then the backpack (Inventory) ones
+		local aIsBackpack = a.recipe.stationType == "Inventory"
+		local bIsBackpack = b.recipe.stationType == "Inventory"
+		if aIsBackpack ~= bIsBackpack then
+			return bIsBackpack
+		end
 		return (a.recipe.order or 999) < (b.recipe.order or 999)
 	end)
 

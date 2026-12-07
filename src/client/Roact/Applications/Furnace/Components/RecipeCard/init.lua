@@ -56,8 +56,29 @@ local function RecipeCard(props, hooks)
 		end
 	end
 
+	-- Ingredients first, then a divider and the fuel the furnace burns
 	local materialElements = {}
 	if recipe.inputs then
+		local hasIngredient = false
+		local hasFuel = false
+		for _, input in ipairs(recipe.inputs) do
+			if input.fuelTier then
+				hasFuel = true
+			else
+				hasIngredient = true
+			end
+		end
+		if hasIngredient and hasFuel then
+			materialElements.FuelDivider = Roact.createElement("Frame", {
+				Size = Config.FuelDividerSize,
+				BackgroundColor3 = Config.FuelDividerColor,
+				BackgroundTransparency = Config.FuelDividerTransparency,
+				BorderSizePixel = 0,
+				LayoutOrder = Config.FuelLayoutOrderOffset - 1,
+				ZIndex = baseZIndex + 4,
+			})
+		end
+
 		for i, input in ipairs(recipe.inputs) do
 			local inputImage
 			local displayQuantity = input.quantity
@@ -78,9 +99,18 @@ local function RecipeCard(props, hooks)
 			materialElements["Material_" .. i] = Roact.createElement("Frame", {
 				Size = Config.MaterialFrameSize,
 				BackgroundTransparency = 1,
-				LayoutOrder = i,
+				LayoutOrder = input.fuelTier and (Config.FuelLayoutOrderOffset + i) or i,
 				ZIndex = baseZIndex + 4,
 			}, {
+				FuelBadge = input.fuelTier and Roact.createElement("TextLabel", {
+					Size = Config.FuelBadgeSize,
+					Position = Config.FuelBadgePosition,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundTransparency = 1,
+					Text = Config.FuelBadgeText,
+					TextScaled = true,
+					ZIndex = baseZIndex + 5,
+				}) or nil,
 				UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
 					AspectRatio = Config.MaterialAspectRatio,
 				}),

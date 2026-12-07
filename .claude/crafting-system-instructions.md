@@ -72,6 +72,45 @@ SHARED:
   },
 }
 
+FUEL (Furnace):
+  A fuel input is { fuelTier = N, quantity = Q }: Q fuel units of tier N or better.
+  An item gives floor(fuelValue / N) units (Log/SprucePlank 1, Coal/Charcoal 2).
+  A craft burns ONE fuel type, from the Furnace's FUEL SLOT (server side, saved):
+  Crafting.Fuels[blueprintId] = { itemName, quantity }, one stack (item maxStack). The fuel stays
+  in the Furnace when the UI closes (put 50 Coal, leave it, smelt later) and burns per craft.
+    - AddFuel(blueprintId, itemName, quantity): from the inventory into the slot, capped by the
+      stack. A different fuel already there goes back to the inventory first (swap).
+    - RemoveFuel(blueprintId): back to the inventory, as much as fits.
+    - CraftItem checks the slot's units (getMissingFuelReason) and burns from it
+      (burnStationFuel); too weak a fuel (Planks for Tier 2) gives 0 units.
+    - Station picked up / gone: the fuel comes back like the output (releaseStation).
+  The crafting pool holds INGREDIENTS only (an item that is also fuel, Coal for Steel / Log for
+  Charcoal, dropped on the ingredient row is an ingredient). Older saved crafts that never took
+  their inputs still burn inventory fuel (chooseFuelItem: cheapest fuel that covers it alone,
+  ItemData.GetFuelsByTier order).
+  Furnace UI: ingredient slots on top (count from the station tier, Config.IngredientSlotsByTier),
+  the fuel slot underneath (its own drop zone "furnace_fuel", never locked, X = RemoveFuel).
+  An item dropped on the ingredient row that no recipe here uses as an ingredient but is fuel
+  (Planks, Charcoal) goes to the fuel slot. Smelt shows only when the slot covers the matched
+  craft; otherwise the status reads "🔥 2/8 fuel" in red.
+  Recipe cards show the fuel after a divider with a flame badge.
+
+RECIPE CLICKS (Workbench + Furnace, Modules/CraftingUtils/PoolFill):
+  A click works around what the player already put in: PoolFill.Arrange keeps the pool items the
+  recipe uses (up to the number of sets), puts the others back in the inventory, and takes the
+  missing ingredients (as many as there are). Sets = the most any pool ingredient covers
+  (6 IronOre -> 2 IronIngot), lowered until the inventory can complete them.
+  Furnace: then tops up the fuel slot (PoolFill.PlanFuel: the slot's fuel if it can cover it,
+  else the cheapest fuel that covers it alone, the old one swapped out). Clicking the recipe the
+  pool already matches adds one more set (Furnace only), if the ingredients and fuel exist.
+  Removing one item (X) takes only that item out of the pool.
+
+POOL vs INVENTORY (Modules/Synchronization/Inventory):
+  The pool is client-only (the server still has its items). The inventory shown is ALWAYS the
+  last server inventory minus the pool, recomputed on every InventoryUpdated and pool change:
+  items leaving the pool reappear, server updates never duplicate pool items. After a craft the
+  pool is emptied when the server answers (CraftingController), not before.
+
 RECIPE LOOKUP:
   Recipes.GetRecipe(recipeId)               -- Single recipe by ID
   Recipes.GetRecipesForStation(stationType) -- All recipes for station type
@@ -89,7 +128,7 @@ WORKBENCH (stationType = "Workbench"):
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot
   Sand (4s):         1 Dirt → 1 Sand
-  SteelIngot (15s):  2 IronIngot + Tier 2 fuel → 1 SteelIngot
+  SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel → 1 GoldIngot
   Cooking (6s, Tier 1 fuel x1): Steak → CookedSteak | SheepMeat → CookedMutton |
                      RawChicken → CookedChicken
@@ -102,6 +141,8 @@ LOGCUTTER (stationType = "LogCutter"):
   SprucePlank (2s):  1 Log → 4 SprucePlank
 
 INVENTORY (stationType = "Inventory", crafted from the backpack):
+  Also listed and crafted at the Workbench (Recipes.CanCraftAt / GetRecipesUsableAt,
+  CRAFTS_INVENTORY_RECIPES), after the Workbench recipes, and instant there too.
   Stick (2s):        2 SprucePlank → 1 Stick (every tool needs 2)
 
 ================================================================================
@@ -126,68 +167,48 @@ SESSION STATE (server):
   }
 
 ================================================================================
-6. CRAFTING EXECUTION FLOW
+6. STATION CRAFTING (CraftingService "Station Crafting")
 ================================================================================
 
-STEP 1 - VALIDATION (CraftItem):
-  - Session exists for player
-  - 0.3s cooldown since last craft (CRAFT_COOLDOWN)
-  - Not already crafting
-  - Recipe exists and matches station type
-  - Station still accessible (CanPlayerUse)
-  - Player has all required inputs (quantity * recipe inputs)
-  - Quantity clamped to [1, 99]
+One craft at a time PER STATION; stations craft in parallel.
 
-STEP 2 - ZERO-TIME CRAFTS (craftTime <= 0):
-  - Inputs consumed immediately
-  - Outputs added immediately
-  - CraftCompleted fired, no timer needed
+CraftItem(recipeId, qty) on the open station (ingredients from the inventory, fuel from the slot):
+  - Refused: station already crafting ("Already crafting"), output slot holding another
+    item ("Take the result out first"), missing inputs. Refusals fire CraftFailed(reason)
+    -> client text notification.
+  - Inputs (ingredients + fuel) are taken RIGHT AWAY.
+  - Instant recipes (craftTime 0, backpack recipes at the Workbench): the whole result goes
+    into the output slot at once (needs room for all of it).
+  - Timed: ActiveCrafts[blueprintId] = { recipeId, quantity, doneUnits = 0, unitStartedAt }.
 
-STEP 3 - TIMED CRAFTS:
-  - Total duration = recipe.craftTime * quantity
-  - Active craft entry created and saved to persistent data
-  - CraftStarted signal fired to client (recipeId, totalDuration, elapsed=0)
-  - Progress broadcast loop starts (ticks every 0.1s)
-  - Completion timer started via task.delay()
+UNITS: every recipe.craftTime seconds one unit finishes and its result goes into the station's
+  OUTPUT SLOT (Outputs[blueprintId], one stack: item maxStack, 1 for tools).
+  advanceCraft computes finished units from os.time(), so offline time counts.
+  Output slot full -> the craft PAUSES (unitStartedAt = nil, that unit is done and waits).
+  updateStation advances, fires StationStateUpdated and task.delay()s to the next unit.
 
-PROGRESS BROADCAST (every 0.1s):
-  progress = elapsed / duration (clamped 0-1)
-  Fires: BlueprintService.Client.CraftingProgressUpdated(blueprintId, progress, secsRemaining)
-  Updates in-world billboard on crafting station
+COLLECT (CollectOutput(blueprintId)): the player clicks the output slot; as many results as fit
+  go to the inventory (ItemCrafted fires here, objectives count collected results). A paused
+  craft resumes. Opening a station NEVER hands results over: always collected by hand.
 
-================================================================================
-7. COMPLETION & DELIVERY
-================================================================================
+CANCEL (CancelCraft(blueprintId)): finished units stay in the output slot, the ingredients of
+  the units not done come back (burned fuel is lost). Inventory full -> dropped on the ground.
 
-TWO DELIVERY MODES:
+STATION REMOVED (BlueprintChanged and the blueprint is gone, or gone on join): its output, fuel and
+  the unused ingredients go to the inventory (or the ground).
 
-Case 1 - Player IS watching (session open on same blueprint):
-  - Timer expires
-  - deliverCraft() called immediately
-  - CraftCompleted signal fired
-  - UI updates instantly
-
-Case 2 - Player NOT watching (session closed or on different station):
-  - Timer expires
-  - craft.isReady = true
-  - CraftReady signal fired to client
-  - Billboard frozen at 100% with "Ready!" label
-  - Delivery deferred until player opens that station UI again
-
-DELIVERY PROCESS (deliverCraft):
-  1. Verify station still accessible
-  2. Verify inputs still available (double-check)
-  3. Remove inputs via InventoryService:RemoveItem()
-  4. Add outputs via InventoryService:AddItem()
-  5. Clear active craft from memory and persistent data
-  6. Clear progress billboard
-  7. Call blueprint:OnCraftReceived() callback
-
-IMPORTANT: Inputs are consumed at DELIVERY time, not at craft start.
-This means if inputs are removed between start and delivery, craft fails.
+CLIENT:
+  - StationStateUpdated(blueprintId, { craft?, output?, fuel? }) -> CraftingReducer.StationStates
+    (every station) + blueprint:SetCraftState (billboard: "4:12", "2 ready · 4:12",
+    "3 ready · Full", "5 ready"; OnCrafting / OnCraftReceived for the station visuals).
+  - Modules/CraftingUtils/StationCraft: unit progress, ingredients left, CanStart, status text.
+  - Furnace / Workbench UIs: while crafting the input slots show the ingredients left (locked,
+    drops ignored, recipe clicks ignored), Cancel replaces the craft button, "3/10 · 4:12"
+    status top right, progress bar = current unit. The output slot shows the stored results
+    (click = collect, TutorialTargets "<Station>OutputSlot"), else a preview of the pool's craft.
 
 ================================================================================
-8. ITEM CONSUMPTION LOGIC
+7. ITEM CONSUMPTION LOGIC
 ================================================================================
 
 findItemsByName(inventory, itemName):
@@ -210,55 +231,37 @@ addOutputs(player, recipe, quantity):
   - Returns false if inventory full
 
 ================================================================================
-9. PERSISTENCE
+8. PERSISTENCE
 ================================================================================
 
-Active crafts survive logout/rejoin:
-
-SAVED STATE (playerData.Crafting.ActiveCraft):
-  {
-    blueprintId = "id",
-    recipeId = "id",
-    quantity = 3,
-    startedAt = os.time(),    -- Absolute timestamp
-    duration = 9,             -- Total seconds
+PlayerData.Crafting (updated in place, the source of truth):
+  ActiveCrafts[blueprintId] = {
+    recipeId, quantity,
+    doneUnits = 3,              -- units already in the output slot
+    unitStartedAt = os.time(),  -- current unit start, nil while paused (output full)
   }
+  Outputs[blueprintId] = { itemName, quantity }
+  Fuels[blueprintId] = { itemName, quantity }   -- the Furnace's fuel slot
 
-ON PLAYER JOIN:
-  ResumePlayerCraft(player) called:
-  1. Loads saved craft from playerData
-  2. Verifies recipe still exists
-  3. Verifies blueprint still accessible
-  4. Restarts execution with original timestamps
-  5. Progress bar continues from saved time (not reset to 0)
-
-ON PLAYER LEAVE:
-  Active craft saved to playerData.Crafting.ActiveCraft
+ON PLAYER JOIN: ResumePlayerCraft (after LoadPlayerBlueprints) migrates older saves (single
+  ActiveCraft, or { startedAt, duration } crafts: inputs taken now if they weren't), catches up
+  offline units and fires every station's state (billboards right away).
 
 ================================================================================
-10. SIGNALS / EVENTS
+9. SIGNALS / EVENTS
 ================================================================================
 
-CraftingService → Client Signals:
-  - SessionStarted(recipes)                    -- Station opened
-  - SessionEnded                               -- Station closed
-  - CraftStarted(recipeId, totalDuration, elapsed) -- Timer started
-  - CraftCompleted(recipeId, blueprintId)      -- Delivered successfully
-  - CraftFailed(reason)                        -- Failed (inputs gone, full, etc.)
-  - CraftReady(blueprintId, recipeId)          -- Ready but not delivered yet
-
-BlueprintService → Client Signals:
-  - CraftingProgressUpdated(blueprintId, progress, secsRemaining) -- Billboard
-  - CraftingProgressCleared(blueprintId)       -- Hide billboard
-
-Controller Methods:
-  CraftingController:StartSession(blueprintId)
-  CraftingController:EndSession()
-  CraftingController:CraftItem(recipeId, quantity)
-  CraftingController:HasActiveSession()
+CraftingService -> Client:
+  - SessionStarted(recipes) / SessionEnded
+  - StationStateUpdated(blueprintId, { craft?, output?, fuel? })
+  - CraftFailed(reason, blueprintId?)
+CraftingService (server): ItemCrafted(player, itemName, quantity)
+Client methods: StartSession, EndSession, CraftItem(recipeId, qty), CollectOutput(blueprintId),
+  CancelCraft(blueprintId), AddFuel(blueprintId, itemName, qty), RemoveFuel(blueprintId),
+  CraftInventoryItem(recipeId, qty)
 
 ================================================================================
-11. ADDING A NEW RECIPE
+10. ADDING A NEW RECIPE
 ================================================================================
 
 To add a new recipe:
@@ -282,7 +285,7 @@ To add a new recipe:
 4. Ensure input/output items have images in src/shared/Data/Images/
 
 ================================================================================
-12. ADDING A NEW CRAFTING STATION
+11. ADDING A NEW CRAFTING STATION
 ================================================================================
 
 To add a new station type:

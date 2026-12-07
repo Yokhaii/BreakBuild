@@ -44,15 +44,19 @@ return {
 
 	-- Crafting System
 	Crafting = {
-		-- In-progress craft saved across sessions.
-		-- nil fields mean no craft was in progress when the player left.
-		ActiveCraft = {
-			-- blueprintId:  string  — which station owns the craft
-			-- recipeId:     string
-			-- quantity:     number
-			-- startedAt:    number (os.time())
-			-- duration:     number (total seconds, already scaled by quantity)
-		},
+		-- Station crafts (see CraftingService "Station Crafting"), keyed by station blueprintId:
+		-- ActiveCrafts[blueprintId] = {
+		--   recipeId, quantity,
+		--   doneUnits:      number (units already in the output slot)
+		--   unitStartedAt:  number? (os.time() the current unit started, nil while paused)
+		-- }
+		ActiveCrafts = {},
+		-- Outputs[blueprintId] = { itemName, quantity } results waiting in the station's output slot
+		Outputs = {},
+		-- Fuels[blueprintId] = { itemName, quantity } fuel left in the station's fuel slot (Furnace)
+		Fuels = {},
+		-- Legacy single craft (older saves), moved into ActiveCrafts on load
+		ActiveCraft = {},
 	},
 
 	-- Blueprint System
