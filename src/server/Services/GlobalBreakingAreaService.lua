@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local GlobalBreakingConfig = require(ReplicatedStorage.Shared.Config.GlobalBreakingConfig)
 local BiomeData = require(ReplicatedStorage.Shared.Data.BiomeData)
+local BucketConfig = require(ReplicatedStorage.Shared.Config.BucketConfig)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 
 local BreakingService
@@ -102,20 +103,23 @@ local function createBlockModel(materialType: string, position: Vector3, breakab
 		targetPart = model
 	end
 
-	local idValue = Instance.new("StringValue")
-	idValue.Name = "BreakableId"
-	idValue.Value = breakableId
-	idValue.Parent = targetPart
+	-- Liquids are not breakables (only a bucket takes them), so they get no breakable values
+	if not itemConfig.isLiquid then
+		local idValue = Instance.new("StringValue")
+		idValue.Name = "BreakableId"
+		idValue.Value = breakableId
+		idValue.Parent = targetPart
 
-	local playerIdValue = Instance.new("IntValue")
-	playerIdValue.Name = "PlayerId"
-	playerIdValue.Value = GlobalBreakingConfig.GlobalPlayerId
-	playerIdValue.Parent = targetPart
+		local playerIdValue = Instance.new("IntValue")
+		playerIdValue.Name = "PlayerId"
+		playerIdValue.Value = GlobalBreakingConfig.GlobalPlayerId
+		playerIdValue.Parent = targetPart
 
-	local materialValue = Instance.new("StringValue")
-	materialValue.Name = "MaterialType"
-	materialValue.Value = materialType
-	materialValue.Parent = targetPart
+		local materialValue = Instance.new("StringValue")
+		materialValue.Name = "MaterialType"
+		materialValue.Value = materialType
+		materialValue.Parent = targetPart
+	end
 
 	model.Parent = containerFolder
 
@@ -171,6 +175,12 @@ local function placeBlockImmediate(x: number, y: number, z: number, materialType
 
 	placedBlocks[key] = model
 
+	local itemConfig = ItemData.GetItem(materialType)
+	if itemConfig and itemConfig.isLiquid then
+		model:SetAttribute(BucketConfig.GlobalLiquidKeyAttribute, key)
+		return
+	end
+
 	local dropItem = DROP_OVERRIDES[materialType] or materialType
 
 	BreakingService:RegisterGlobalBreakable(breakableId, {
@@ -182,7 +192,7 @@ local function placeBlockImmediate(x: number, y: number, z: number, materialType
 	})
 end
 
--- Ore cluster generation: marks positions that should be ore instead of stone
+-- Ore cluster generation: marks positions that should be ore (or lava, water) instead of stone
 local oreOverrides: {[string]: string} = {}
 
 local function generateOreCluster(startX: number, startY: number, startZ: number, oreType: string, clusterSize: number)
@@ -262,6 +272,51 @@ local function placeLayer(y: number, materialType: string?, biome: {}?)
 	end
 end
 
+--|| Water Pools ||--
+
+-- Random walks on the flat ground (columns with no mountain) of the top layer Y=0
+local function generateWaterPools()
+	local poolConfig = GlobalBreakingConfig.WaterPools
+	local gridX = GlobalBreakingConfig.GridSizeX
+	local gridZ = GlobalBreakingConfig.GridSizeZ
+	local rng = Random.new(currentSeed + 4242)
+
+	local function isFlat(x: number, z: number): boolean
+		return x > 0 and x < gridX - 1 and z > 0 and z < gridZ - 1 and heightmap[x][z] == 0
+	end
+
+	for _ = 1, rng:NextInteger(poolConfig.count.min, poolConfig.count.max) do
+		local x, z
+		for _ = 1, 20 do
+			local tryX, tryZ = rng:NextInteger(1, gridX - 2), rng:NextInteger(1, gridZ - 2)
+			if isFlat(tryX, tryZ) then
+				x, z = tryX, tryZ
+				break
+			end
+		end
+
+		if x then
+			local size = rng:NextInteger(poolConfig.size.min, poolConfig.size.max)
+			local placed = 0
+			for _ = 1, size * 4 do
+				local key = encodeKey(x, 0, z)
+				if oreOverrides[key] ~= "Water" then
+					oreOverrides[key] = "Water"
+					placed = placed + 1
+					if placed >= size then break end
+				end
+
+				local dir = rng:NextInteger(1, 4)
+				local nextX = x + (if dir == 1 then 1 elseif dir == 2 then -1 else 0)
+				local nextZ = z + (if dir == 3 then 1 elseif dir == 4 then -1 else 0)
+				if isFlat(nextX, nextZ) then
+					x, z = nextX, nextZ
+				end
+			end
+		end
+	end
+end
+
 --|| Mountain Generation ||--
 
 local function generateMountainHeightmap()
@@ -314,6 +369,8 @@ local function generateMountain()
 			end
 		end
 	end
+
+	generateWaterPools()
 
 	-- Place ground + underground layers
 	local initialLayers = GlobalBreakingConfig.InitialUndergroundLayers
@@ -471,16 +528,19 @@ local function parseBreakableId(breakableId: string): (number?, number?, number?
 	return tonumber(x), tonumber(y), tonumber(z)
 end
 
-local function onGlobalBreakableDestroyed(player: Player, breakableId: string, dropItem: string, position: Vector3)
-	local x, y, z = parseBreakableId(breakableId)
-	if not x then return end
-
-	local key = encodeKey(x, y, z)
-	placedBlocks[key] = nil
+local function onBlockRemoved(x: number, y: number, z: number)
+	placedBlocks[encodeKey(x, y, z)] = nil
 
 	if y >= lowestRevealedY and y <= lowestRevealedY + 2 then
 		revealNextUndergroundLayer()
 	end
+end
+
+local function onGlobalBreakableDestroyed(player: Player, breakableId: string, dropItem: string, position: Vector3)
+	local x, y, z = parseBreakableId(breakableId)
+	if not x then return end
+
+	onBlockRemoved(x, y, z)
 end
 
 local function processPlacementQueue()
@@ -555,6 +615,30 @@ local function startCycleTimer()
 			task.wait(GlobalBreakingConfig.TimerUpdateInterval)
 		end
 	end)
+end
+
+--|| Liquids (BucketService) ||--
+
+-- The liquid block at this grid key ("x,y,z"): its liquid and world position
+function GlobalBreakingAreaService:GetLiquid(key: string): (string?, Vector3?)
+	local model = placedBlocks[key]
+	if not model or not model.Parent or not model:IsA("BasePart") then return nil, nil end
+
+	local liquidType = model:GetAttribute(BucketConfig.LiquidTypeAttribute)
+	if not liquidType then return nil, nil end
+
+	return liquidType, model.Position
+end
+
+-- Takes the liquid block out of the Breaking Area (scooped with a bucket)
+function GlobalBreakingAreaService:RemoveLiquid(key: string): boolean
+	if not self:GetLiquid(key) then return false end
+
+	local parts = string.split(key, ",")
+	local x, y, z = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3])
+	placedBlocks[key]:Destroy()
+	onBlockRemoved(x, y, z)
+	return true
 end
 
 function GlobalBreakingAreaService:KnitInit()

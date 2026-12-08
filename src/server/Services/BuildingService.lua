@@ -497,6 +497,27 @@ end
 
 --|| Public Functions ||--
 
+-- Tell the blueprint a removed block was filling (if any) that its slot is empty again
+local function notifyBlueprintOfRemoval(player: Player, blockData)
+	if not BlueprintService or not blockData.relativePosition then return end
+
+	local _, area, _ = getPlayerBuildingZone(player)
+	if not area then return end
+
+	local areaPosition = area.Position
+	local areaOrigin = Vector3.new(areaPosition.X, areaPosition.Y - 32, areaPosition.Z)
+	local blockWorldPos = areaOrigin + Vector3.new(
+		blockData.relativePosition.x,
+		blockData.relativePosition.y,
+		blockData.relativePosition.z
+	)
+
+	local blueprint, offset = BlueprintService:GetBlueprintAtPosition(player, blockWorldPos)
+	if blueprint then
+		BlueprintService:OnBlockRemovedFromBlueprint(player, blueprint.Id, offset)
+	end
+end
+
 -- Validate block placement
 function BuildingService:CanPlaceBlock(player: Player, position: Vector3, itemName: string): (boolean, string?)
 	-- Get item config
@@ -548,7 +569,7 @@ function BuildingService:CanPlaceBlock(player: Player, position: Vector3, itemNa
 						local slotBlockSize = slotBlockConfig and slotBlockConfig.blockSize or Vector3.new(4, 4, 4)
 						local slotHalfSize = slotBlockSize / 2
 
-						local slotWorldPos = areaOrigin + blueprint.RelativePosition + blockReq.offset
+						local slotWorldPos = areaOrigin + blueprint.RelativePosition + blueprint:RotateOffset(blockReq.offset)
 
 						-- AABB collision between new block and this slot
 						if math.abs(snappedPos.X - slotWorldPos.X) < (halfSize.X + slotHalfSize.X) and
@@ -622,23 +643,39 @@ function BuildingService:PlaceBlock(player: Player, position: Vector3, itemName:
 	end
 
 	local equippedItem = inventory.Hotbar[inventory.EquippedSlot]
-	if not equippedItem or equippedItem.itemName ~= itemName then
+	-- A filled bucket pours its liquid block (Water, Lava) instead of holding the block item
+	local equippedConfig = equippedItem and ItemData.GetItem(equippedItem.itemName)
+	local pouredFromBucket = equippedConfig ~= nil and equippedConfig.liquidBlock == itemName
+	if not equippedItem or (equippedItem.itemName ~= itemName and not pouredFromBucket) then
 		warn("Different item equipped")
 		return false, "Different item equipped"
 	end
 
-	-- Consume item from inventory
-	local consumed = InventoryService:RemoveItem(player, equippedItem.id, 1)
+	-- Consume item from inventory (a bucket is emptied instead)
+	local consumed
+	if pouredFromBucket then
+		consumed = InventoryService:ReplaceEquippedItem(player, equippedConfig.emptyBucket)
+	else
+		consumed = InventoryService:RemoveItem(player, equippedItem.id, 1)
+	end
 	if not consumed then
 		warn("Failed to consume item")
 		return false, "Failed to consume item"
+	end
+
+	local function refund()
+		if pouredFromBucket then
+			InventoryService:ReplaceEquippedItem(player, equippedConfig.name)
+		else
+			InventoryService:AddItem(player, itemName, 1)
+		end
 	end
 
 	-- Create block in world
 	local blockModel = self:CreateBlockInWorld(player, itemName, snappedPos, blockSize)
 	if not blockModel then
 		-- Refund item if block creation failed
-		InventoryService:AddItem(player, itemName, 1)
+		refund()
 		return false, "Failed to create block"
 	end
 
@@ -656,7 +693,7 @@ function BuildingService:PlaceBlock(player: Player, position: Vector3, itemName:
 	local _, area, _ = getPlayerBuildingZone(player)
 	if not area then
 		warn("[BuildingService] BuildingArea not found for saving block")
-		InventoryService:AddItem(player, itemName, 1) -- Refund
+		refund()
 		return false, "Building area not found"
 	end
 
@@ -779,6 +816,12 @@ function BuildingService:RemoveBlock(player: Player, blockId: string): (boolean,
 
 	print("[BuildingService] Block found in data:", blockData.itemName)
 
+	-- Liquids only go back into a bucket (TakeLiquid)
+	local blockConfig = ItemData.GetItem(blockData.itemName)
+	if blockConfig and blockConfig.isLiquid then
+		return false, "Use an Iron Bucket to take it"
+	end
+
 	-- Find the block in the world
 	local zone, _, _ = getPlayerBuildingZone(player)
 	if not zone then
@@ -808,23 +851,7 @@ function BuildingService:RemoveBlock(player: Player, blockId: string): (boolean,
 	local itemName = blockData.itemName
 
 	-- Check if block was inside a blueprint before removing
-	if BlueprintService and blockData.relativePosition then
-		local _, area, _ = getPlayerBuildingZone(player)
-		if area then
-			local areaPosition = area.Position
-			local areaOrigin = Vector3.new(areaPosition.X, areaPosition.Y - 32, areaPosition.Z)
-			local blockWorldPos = areaOrigin + Vector3.new(
-				blockData.relativePosition.x,
-				blockData.relativePosition.y,
-				blockData.relativePosition.z
-			)
-
-			local blueprint, offset = BlueprintService:GetBlueprintAtPosition(player, blockWorldPos)
-			if blueprint then
-				BlueprintService:OnBlockRemovedFromBlueprint(player, blueprint.Id, offset)
-			end
-		end
-	end
+	notifyBlueprintOfRemoval(player, blockData)
 
 	-- Remove from PlacedBlocks data
 	table.remove(buildingData.PlacedBlocks, blockIndex)
@@ -838,6 +865,42 @@ function BuildingService:RemoveBlock(player: Player, blockId: string): (boolean,
 	self.Client.BlockRemoved:Fire(player, blockId)
 
 	return true, itemName
+end
+
+-- A placed liquid block of this player (BucketService): its liquid and world position
+function BuildingService:GetPlacedLiquid(player: Player, blockId: string): (string?, Vector3?)
+	local buildingData = getBuildingData(player)
+	local _, area, _ = getPlayerBuildingZone(player)
+	if not buildingData or not area then return nil, nil end
+
+	for _, block in ipairs(buildingData.PlacedBlocks) do
+		if block.id == blockId then
+			local blockConfig = ItemData.GetItem(block.itemName)
+			if not blockConfig or not blockConfig.isLiquid or not block.relativePosition then
+				return nil, nil
+			end
+			local areaOrigin = Vector3.new(area.Position.X, area.Position.Y - 32, area.Position.Z)
+			local relativePos = Vector3.new(block.relativePosition.x, block.relativePosition.y, block.relativePosition.z)
+			return block.itemName, areaOrigin + relativePos
+		end
+	end
+
+	return nil, nil
+end
+
+-- Takes a placed liquid block back out of the world (scooped with a bucket, no item given here)
+function BuildingService:RemovePlacedLiquid(player: Player, blockId: string): boolean
+	local buildingData = getBuildingData(player)
+	if not buildingData or not self:GetPlacedLiquid(player, blockId) then return false end
+
+	for _, block in ipairs(buildingData.PlacedBlocks) do
+		if block.id == blockId then
+			notifyBlueprintOfRemoval(player, block)
+			break
+		end
+	end
+
+	return self:RemoveBlockSilent(player, blockId)
 end
 
 -- Create a block in the world

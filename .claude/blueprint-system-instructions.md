@@ -183,9 +183,11 @@ BlueprintPlacementController:
      c. Check ALL blocks fit in BuildingArea bounds (not just anchor)
      d. Update isValidPlacement flag and highlight color
 
-  4. On click (if valid):
-     - For blueprints: BlueprintService:PlaceBlueprint(position, type)
-     - For structures: BlueprintService:PlaceStructure(position, itemName)
+  4. R (desktop) / HUD RotateButton (touch): turn the preview 90 degrees (section 22)
+
+  5. On click (if valid):
+     - For blueprints: BlueprintService:PlaceBlueprint(position, type, rotation)
+     - For structures: BlueprintService:PlaceStructure(position, itemName, rotation)
      - On success: stop placement mode, unequip item
 
 ================================================================================
@@ -342,7 +344,7 @@ SERIALIZED BLUEPRINT:
     id = "blueprint_1",
     blueprintType = "Workbench",
     relativePosition = { x = 4, y = 0, z = 2 },
-    rotation = 0,
+    rotation = 0,                      -- 0/90/180/270 around the anchor (section 22)
     ownerId = 12345678,
     completedAt = 1234567890,          -- os.time() or 0
     depositedItems = { Feather = 10 }, -- items put in (definition.items), section 19
@@ -616,6 +618,12 @@ when every block slot is correct AND every item is in (shared IsComplete).
     PlacedBlueprints[i].depositedItems. Removing the ghost with the Hammer
     (RemoveUncompletedBlueprint) gives them back (dropped on the ground when
     the inventory is full).
+  - FILLED BUCKETS (LavaBucket for the Anvil & Lava Pool): a deposit only takes the
+    liquid, the slot becomes the emptyBucket (InventoryService:ReplaceEquippedItem).
+    They are NOT given back when the ghost is removed: the player kept the bucket,
+    so returning a LavaBucket would hand out a free IronBucket. The lava is lost.
+    A filled bucket is in building mode (pour), but on a ghost that still needs it
+    the click / tap deposits instead of pouring (canDepositInto, GetDepositTarget).
   - Client (BuildingController, outside building mode): the ghost is a target
     only while the equipped item is still needed (canDepositInto) -> outline
     + name billboard, ControlHints "Place" (GetDepositTarget). Built blocks
@@ -629,20 +637,44 @@ when every block slot is correct AND every item is in (shared IsComplete).
 ================================================================================
 
 src/shared/Utils/BlueprintFootprint.lua is the one place that says where a blueprint
-sits, used by the placement preview (client) and BlueprintService (server):
+sits, used by the placement preview (client) and BlueprintService (server). Every function
+takes the rotation right after the anchor (placed blueprints: blueprint.Rotation):
   - GetBlockBoxes / GetAABB: each block at its real size (SprucePlank 2x2x2, Stone 4x4x4)
   - Overlaps: AABB overlap, touching faces don't count (server hasCollision, and the
     preview turns red on overlap)
   - AreTouching: a block of A shares a face with a block of B
-  - FindUpgradeTarget(definition, anchorRelative, blueprints): the ONE completed station
-    an upgrade blueprint touches, or nil
+  - FindUpgradeTarget(definition, anchorRelative, rotation, blueprints): the ONE completed
+    station an upgrade blueprint touches, or nil
 
 UPGRADE BLUEPRINT (TanningRack): `upgrade = { stationType = "Workbench", tier = 2 }`.
   - It can only be placed touching a completed station of that type: the preview is
     GREEN there (HIGHLIGHT_UPGRADE_COLOR) and RED elsewhere; clicking a red spot shows
     "Place it touching your Workbench". PlaceBlueprint / PlaceStructure refuse it too
     ("Must touch your Workbench").
-  - Applying the tier to the station is not built yet (see todo/station-upgrades-todo.md).
+  - The station tier is computed from the touching upgrades (crafting doc, STATION TIERS).
+
+ANVIL & LAVA POOL (Furnace Tier 2): `upgrade = { stationType = "Furnace", tier = 2 }`.
+  - Pool: two rings of 12 HalfStone (4x4 outside), the lava sits in the 2x2 hole down to
+    the ground. Anvil: a T of 4 IronHalfBlock (one foot, a bar of 3 on top along Z), one
+    block away from the pool. Plus 4 LavaBucket deposited in the ghost (items).
+  - The anvil doesn't touch the pool. Ghost slots show from the anchor outward
+    (BaseBlueprint:GetVisibleOffsetKeys), so a part that doesn't touch the anchor's part starts
+    from its own first block (lowest, closest to the anchor): here the anvil foot.
+  - Ghost: Assets.Blueprints.AnvilLavaPool (building-part clones + BillboardAttach).
+
+ANVIL & LAVA POOL MODEL (3DModel/anvil_lava_pool_blueprint.blend, asset AnvilLavaPool_Blueprint):
+  - Completed model: invisible anchor "HalfStone_Block" (PrimaryPart, pool corner) +
+    BillboardAttach (5, 5, 3), 12 MeshParts AnvilLavaPool_<Part>. Body (Plinth, Stone,
+    StoneDark, StoneLight, Lava, Iron, Steel) has structure studs (UV cube 3.0), details
+    (LavaHot, LavaCrust, HotMetal, HammerHead, ToolWood) smaller studs (UV cube 1.0).
+  - Lava, LavaHot and HotMetal are Neon. Lava has a PointLight (Attachment "LavaGlow" above
+    the lava, Shadows on, Range 8) so the glow doesn't tint the outside walls.
+  - Part.Color = Blender linear color converted to sRGB (exports/anvillavapool_colors.json).
+  - Assets.Items.CompletedAnvilLavaPool = the same model at scale 0.16, unanchored, welded
+    to the anchor, no BillboardAttach / light (like CompletedTanningRack).
+  - Icons: AnvilLavaPoolBlueprint uses the shared blueprint icon (138694101145915), the structure
+    icon is exports/icons/AnvilLavaPool_icon.png (IconCam in the .blend, same angle and sun as
+    the Tanning Rack), uploaded as 92392251648479.
 
 TANNING RACK MODEL (3DModel/tanningrack_blueprint.blend, asset TanningRack_Blueprint):
   - Completed model: invisible anchor "SprucePlank_Block" (PrimaryPart, bottom of the left
@@ -667,6 +699,40 @@ TANNING RACK MODEL (3DModel/tanningrack_blueprint.blend, asset TanningRack_Bluep
     There is no open client AddItem remote (only the dev-only AddItemAdmin).
   - maxQuantity counts placed ghosts + completed structures and is checked by
     PlaceBlueprint AND PlaceStructure (placing a structure item).
+
+================================================================================
+22. ROTATION
+================================================================================
+
+A blueprint / structure turns around its ANCHOR block (the model's PrimaryPart), on Y only,
+by 90 degree steps, always the same way (clockwise seen from above): rotation 0/90/180/270.
+Chosen while placing, saved with the blueprint, never changed afterwards (pick it up with
+the Hammer and place it again to turn it).
+
+src/shared/Utils/BlueprintRotation.lua:
+  RotateOffset / UnrotateOffset (whole-number swaps, exact on the grid), ToCFrame, Next,
+  Normalize (nil = 0: saves from before rotation), IsValid (server check on client input)
+
+RULE: definition offsets and filled-slot keys ("x,y,z") stay UNROTATED. Only positions in
+the BuildingArea are rotated. Never write `RelativePosition + blockReq.offset`; use:
+  blueprint:RotateOffset(offset) / :UnrotateOffset(offset) / :OffsetToWorld(offset, origin)
+  blueprint:GetAnchorCFrame(origin)  -- PivotTo / SetPrimaryPartCFrame of its models
+  BlueprintFootprint.* (rotation argument) for boxes, overlap, touching, upgrades
+  World -> slot: BlueprintService:GetBlueprintAtPosition unrotates the offset
+
+Every block is a cube and a 90 degree turn only swaps X/Z, so block sizes and the odd/even
+grid snapping never change. Things inside the models (billboards, Fire, Chest lid, Driller
+rod) turn with them; the CropField crops and the BirdNest bird are placed from
+GetAnchorCFrame so they turn too.
+
+CLIENT (BlueprintPlacementController): currentRotation, back to 0 for every placement.
+  R (KeybindController "RotateBlueprint", only in placement mode) or
+  BlueprintPlacementController:RotatePlacement() (touch RotateButton) -> Next rotation.
+  Desktop re-validates on the next frame; a touch preview is re-validated where it is.
+  UIReducer.IsPlacingBlueprint (setPlacingBlueprint) drives the ControlHints "Rotate [R]"
+  row and the HUD RotateButton (touch only, just left of Roblox's jump button).
+SERVER: PlaceBlueprint / PlaceStructure / ValidateBlueprintPlacement(position, type, rotation)
+  refuse anything but 0/90/180/270 ("Invalid rotation"); nil = 0.
 
 ================================================================================
 END OF DOCUMENT

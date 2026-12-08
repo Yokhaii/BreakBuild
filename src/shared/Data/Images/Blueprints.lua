@@ -6,4 +6,5 @@ return {
 	CropFieldBlueprint = "138694101145915",
 	DrillerBlueprint = "138694101145915",
 	TanningRackBlueprint = "138694101145915",
+	AnvilLavaPoolBlueprint = "138694101145915",
 }

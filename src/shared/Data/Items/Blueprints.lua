@@ -93,6 +93,19 @@ local Blueprints = {
 		isBlueprintTool = true,
 		blueprintType = "TanningRack",
 	},
+
+	AnvilLavaPoolBlueprint = {
+		name = "AnvilLavaPoolBlueprint",
+		displayName = "Anvil & Lava Pool Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building an Anvil & Lava Pool",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "AnvilLavaPool",
+	},
 }
 
 return Blueprints

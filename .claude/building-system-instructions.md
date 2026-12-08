@@ -333,5 +333,54 @@ BlueprintService.Client:
   - StructurePlaced(structureData)
 
 ================================================================================
+13. BUCKETS AND LIQUIDS (Water, Lava)
+================================================================================
+
+Liquid blocks are 4x4x4 Block items (Items/Blocks.lua, isLiquid, bucketItem) that are
+NEVER in the inventory: they are carried in a bucket (Items/Tools.lua).
+  IronBucket (bucketFills = { Water = "WaterBucket", Lava = "LavaBucket" })
+  WaterBucket / LavaBucket (liquidBlock, emptyBucket = "IronBucket")
+  Recipe: 6 IronIngot + 2 Leather, Workbench Tier 2.
+
+FILES:
+  src/server/Services/BucketService.lua       Fill(kind, id), collision groups
+  src/client/Controllers/BucketController.lua targeting, outline, click -> Fill
+  src/shared/Config/BucketConfig.lua          groups, attributes, range
+  src/shared/Utils/WaterZones.lua             IsInWater (river, shared with mob Navigation/Water)
+
+WHERE LIQUIDS COME FROM:
+  - Breaking Area (GlobalBreakingAreaService): water pools on the flat ground (Y=0, columns
+    with no mountain, GlobalBreakingConfig.WaterPools), lava pockets from Y=-4 down
+    (OreConfig.Lava). They are NOT breakables (no BreakableId), only GlobalLiquidKey ("x,y,z").
+    GetLiquid(key) / RemoveLiquid(key); a removal can reveal the next layer like a break.
+  - The Outside river (parts tagged "Water", CanQuery false): endless water. The click ray
+    stops on the river bed, WaterZones.IsInWater(point + 0.5 up) says it's the river.
+  - The player's own placed liquids (BuildingService:GetPlacedLiquid / RemovePlacedLiquid).
+
+FILL (empty bucket equipped, left click / tap):
+  BucketController raycasts with CollisionGroup "LiquidQuery" -> target
+  { kind = "Global" | "Placed" | "River", id = key | blockId | point }, outline + ControlHints
+  "Fill" -> BucketService:Fill checks the bucket, the liquid and the range, removes the block
+  and InventoryService:ReplaceEquippedItem(filled bucket) (same slot and id, re-equipped).
+  BreakingController ignores the block behind a liquid the bucket aims at.
+
+POUR (filled bucket equipped): BuildingController starts building mode with the liquidBlock
+  ("Place" hint). BuildingService:PlaceBlock(position, "Water") accepts the filled bucket
+  as the equipped item and turns it back into an IronBucket. Saved in PlacedBlocks as usual.
+
+RULES:
+  - No flowing, ever: a liquid is a still block.
+  - Walk-through: Assets.BuildingParts.Water / Lava are Parts in collision group "Liquid",
+    which does not collide with "Default" (BucketService registers the groups). The game's
+    usual raycasts (breaking, building preview, Hammer) pass through them.
+  - The Hammer can't remove liquids (RemoveBlock refuses): scoop them with a bucket.
+  - Asset parts carry the attribute LiquidType = "Water" / "Lava". Lava = Neon + PointLight.
+
+MODELS: 3DModel/bucket.blend (IronBucket, WaterBucket, LavaBucket), colors in
+  exports/bucket_colors.json. Held like a sword: Tool > Model > invisible Handle on the
+  leather grip, the bucket hangs below the hand (ToolHold pose: Handle Y up, -Z forward),
+  its handle bar along the Handle's X axis (left-right across the fist).
+
+================================================================================
 END OF DOCUMENT
 ================================================================================

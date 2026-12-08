@@ -42,7 +42,7 @@ local Store = require(Client.Rodux.Store)
 local CraftingPoolActions = require(Client.Rodux.Actions.CraftingPoolActions)
 
 local RecipeList = require(script.Components.RecipeList)
-local RecipeFilter = require(script.Components.RecipeFilter)
+local RecipeFilter = require(Components.Crafting.RecipeFilter)
 
 local Config = require(script.Config)
 

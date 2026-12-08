@@ -50,7 +50,7 @@ end
 function BirdNest:CreateCompletedModel(buildingAreaOrigin: Vector3, parentZone: Instance?): Model?
 	local model = ServerBaseBlueprint.CreateCompletedModel(self, buildingAreaOrigin, parentZone)
 	if model then
-		self:_SpawnBird(buildingAreaOrigin + self.RelativePosition, model.Parent)
+		self:_SpawnBird(self:GetAnchorCFrame(buildingAreaOrigin), model.Parent)
 	end
 	return model
 end
@@ -64,10 +64,10 @@ end
 --|| Bird ||--
 
 -- The bird is a sibling of the nest model so it does not change the nest's bounding box
-function BirdNest:_SpawnBird(anchorPosition: Vector3, parent: Instance)
+function BirdNest:_SpawnBird(anchorCFrame: CFrame, parent: Instance)
 	self:_DestroyBird()
 
-	local nestCFrame = CFrame.new(anchorPosition + NEST_OFFSET) * CFrame.Angles(0, NEST_YAW, 0)
+	local nestCFrame = anchorCFrame * CFrame.new(NEST_OFFSET) * CFrame.Angles(0, NEST_YAW, 0)
 	local bird = Bird.new(nestCFrame, parent)
 	if not bird then return end
 

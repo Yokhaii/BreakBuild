@@ -40,6 +40,18 @@ return {
 			clusterSize = { min = 2, max = 6 },
 			minDepth = -1, -- Spawns at Y=-1 and below
 		},
+		-- Lava pockets (liquid: scooped with an Iron Bucket, never mined)
+		Lava = {
+			spawnChance = 0.002,
+			clusterSize = { min = 2, max = 4 },
+			minDepth = -4, -- Spawns at Y=-4 and below
+		},
+	},
+
+	-- Water pools on the flat ground (Y=0 where no mountain stands), scooped with an Iron Bucket
+	WaterPools = {
+		count = { min = 3, max = 5 },
+		size = { min = 4, max = 8 }, -- blocks per pool
 	},
 
 	-- Breaking

@@ -202,11 +202,12 @@ function ServerBaseBlueprint:CreateModel(buildingAreaOrigin: Vector3, parentZone
 	local model = current:Clone()
 	model.Name = "Blueprint_" .. self.Id
 
-	local worldPosition = buildingAreaOrigin + self.RelativePosition
+	local anchorCFrame = self:GetAnchorCFrame(buildingAreaOrigin)
+	local worldPosition = anchorCFrame.Position
 
-	-- Position the model using its PrimaryPart as anchor
+	-- Position the model using its PrimaryPart as anchor (turned by the blueprint's rotation)
 	if model:IsA("Model") and model.PrimaryPart then
-		model:SetPrimaryPartCFrame(CFrame.new(worldPosition))
+		model:SetPrimaryPartCFrame(anchorCFrame)
 	end
 
 	-- Make all parts non-collidable and anchored
@@ -224,7 +225,7 @@ function ServerBaseBlueprint:CreateModel(buildingAreaOrigin: Vector3, parentZone
 
 	for _, blockReq in ipairs(self.Definition.blocks) do
 		local offsetKey = self:_OffsetToKey(blockReq.offset)
-		local targetPos = worldPosition + blockReq.offset
+		local targetPos = worldPosition + self:RotateOffset(blockReq.offset)
 		local part = findPartAtPosition(model, targetPos)
 
 		if part then
@@ -352,11 +353,12 @@ function ServerBaseBlueprint:CreateCompletedModel(buildingAreaOrigin: Vector3, p
 	model.Name = "CompletedBlueprint_" .. self.Id
 
 	-- Calculate world position (same as ghost model positioning)
-	local worldPosition = buildingAreaOrigin + self.RelativePosition
+	local anchorCFrame = self:GetAnchorCFrame(buildingAreaOrigin)
+	local worldPosition = anchorCFrame.Position
 
 	-- Position the model
 	if model:IsA("Model") and model.PrimaryPart then
-		model:SetPrimaryPartCFrame(CFrame.new(worldPosition))
+		model:SetPrimaryPartCFrame(anchorCFrame)
 
 		-- Anchor all parts
 		for _, descendant in ipairs(model:GetDescendants()) do

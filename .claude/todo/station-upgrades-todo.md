@@ -26,7 +26,7 @@ A Workbench or Furnace is upgraded by placing an **upgrade blueprint touching th
 | 4 | **Robotic Arm** | **Robotic Arm** | **Plug** (direct generator connection) + Chest link + auto-craft |
 
 - The Robotic Arm is the same structure for both stations. Each station needs its own Robotic Arm.
-- Lava Pool doesn't exist yet: the Anvil + Lava Pool is a new blueprint (model + data).
+- Anvil + Lava Pool: blueprint data, ghost, completed model and structure item done 2026-12-08 (24 HalfStone, 4 IronHalfBlock, 4 LavaBucket deposited); Furnace reads Tier 2 with it. Icons done.
 - No 4-ingredient Workbench recipes for now (maybe later).
 - Upgrade structures get **increasingly expensive** per tier. The Robotic Arm is the showcase recipe: lots of hard-to-get items.
 
@@ -36,8 +36,8 @@ Each tier unlocks a **material line**. Recipes are gated by an explicit **`requi
 
 | Tier | Workbench | Furnace |
 |---|---|---|
-| 1 | Wood and Stone items | Iron Ingot (Gold Ingot stays here too) |
-| 2 | Tanning Rack: Iron items (Iron Gear...), Leather (from CowSkin) | Anvil + Lava Pool: Steel Ingot |
+| 1 | Wood and Stone items | Iron Ingot |
+| 2 | Tanning Rack: Iron items (Iron Gear...), Leather (from CowSkin) | Anvil + Lava Pool: Steel Ingot, Gold Ingot |
 | 3 | Hydraulic Press: Steel items (Steel Gear...), all electric | Welding Station: the new alloy needed for the Robotic Arm (electric) |
 
 The Workbench tier always comes before the Furnace tier of the same level (you need the Workbench to mine for the Furnace):
@@ -52,7 +52,7 @@ WB T1 (wood, stone) → F T1 (iron ingot) → WB T2 Tanning Rack (iron items, Ir
 - Recipes that move up: Iron tools → Workbench T2, Steel Ingot → Furnace T2, Steel items (Steel Sword...) → Workbench T3. No migration needed (game not live).
 - Iron tools use the 3rd slot: Iron Ingot + Stick + Leather (grip).
 - Steel Ingot keeps its **fuel tier** requirement (tier 2 fuel) on top of the station tier.
-- Gold Ingot stays at Furnace T1; gold becomes important later for electric circuits.
+- Gold Ingot is Furnace T2 too (decided 2026-12-08); gold becomes important later for electric circuits.
 
 ## What a "slot" means
 
@@ -141,7 +141,7 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 - [x] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order, to one station only. (computed: BlueprintFootprint.GetStationTier)
 - [ ] Server: reset to Tier 1 and clear charge when an upgrade structure is removed. (Tier reset done, computed; charge not built yet)
 - [x] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
-- [ ] Recipes: move Iron tools (→ WB T2, + Leather grip), Steel Ingot (→ F T2), Steel items (→ WB T3); add Leather (Tanning Rack).
+- [ ] Recipes: move Iron tools (→ WB T2, + Leather grip), Steel items (→ WB T3); add Leather (Tanning Rack). Steel Ingot + Gold Ingot → F T2 done 2026-12-08.
 - [ ] Crafting: station charge, Electricity item charging (+10%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches).
 - [x] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
 - [ ] UI: Furnace redesign: ingredient slots on top (1/2/3 by tier), fuel slot underneath.

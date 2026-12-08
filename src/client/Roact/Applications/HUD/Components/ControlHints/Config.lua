@@ -37,6 +37,8 @@ return {
 	-- Keys and texts
 	DropKey = "G", -- InventoryController DROP_KEY
 	DropText = "Drop",
+	RotateKey = "R", -- BlueprintPlacementController ROTATE_KEY
+	RotateText = "Rotate",
 	ViewKey = "V", -- CameraController TOGGLE_VIEW_KEY
 	FirstPersonText = "First person",
 	ThirdPersonText = "Third person",

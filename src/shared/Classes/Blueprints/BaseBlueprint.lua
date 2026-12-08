@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local BlueprintRotation = require(ReplicatedStorage.Shared.Utils.BlueprintRotation)
 
 local BaseBlueprint = {}
 BaseBlueprint.__index = BaseBlueprint
@@ -27,7 +28,7 @@ function BaseBlueprint.new(data: BlueprintData)
 	self.Id = data.id
 	self.BlueprintType = data.blueprintType
 	self.RelativePosition = Vector3.new(data.relativePosition.x, data.relativePosition.y, data.relativePosition.z)
-	self.Rotation = data.rotation or 0
+	self.Rotation = BlueprintRotation.Normalize(data.rotation) -- 0/90/180/270 around the anchor (BlueprintRotation)
 	self.OwnerId = data.ownerId
 	self.CompletedAt = data.completedAt or 0
 	self.FilledBlocks = data.filledBlocks or {}
@@ -130,13 +131,28 @@ function BaseBlueprint:GetProgress(): number
 	return math.floor((filled / total) * 100)
 end
 
+-- Definition offset (unrotated) -> offset from the anchor in the BuildingArea
+function BaseBlueprint:RotateOffset(offset: Vector3): Vector3
+	return BlueprintRotation.RotateOffset(offset, self.Rotation)
+end
+
+-- Offset from the anchor in the BuildingArea -> definition offset (unrotated)
+function BaseBlueprint:UnrotateOffset(offset: Vector3): Vector3
+	return BlueprintRotation.UnrotateOffset(offset, self.Rotation)
+end
+
+-- World CFrame of the anchor block (the model's PrimaryPart), rotation included
+function BaseBlueprint:GetAnchorCFrame(buildingAreaOrigin: Vector3): CFrame
+	return CFrame.new(buildingAreaOrigin + self.RelativePosition) * BlueprintRotation.ToCFrame(self.Rotation)
+end
+
 -- Convert world position to blueprint-relative offset
 function BaseBlueprint:WorldToOffset(worldPosition: Vector3, buildingAreaOrigin: Vector3): Vector3
 	-- Convert world position to relative position
 	local relativeToArea = worldPosition - buildingAreaOrigin
 
 	-- Convert to offset relative to blueprint origin
-	local offsetFromBlueprint = relativeToArea - self.RelativePosition
+	local offsetFromBlueprint = self:UnrotateOffset(relativeToArea - self.RelativePosition)
 
 	-- Snap to grid (4-stud blocks)
 	local GRID_SIZE = 4
@@ -147,11 +163,9 @@ function BaseBlueprint:WorldToOffset(worldPosition: Vector3, buildingAreaOrigin:
 	)
 end
 
--- Convert blueprint-relative offset to world position
+-- Convert blueprint-relative offset (a slot's block center) to world position
 function BaseBlueprint:OffsetToWorld(offset: Vector3, buildingAreaOrigin: Vector3): Vector3
-	local GRID_SIZE = 4
-	local blockCenter = offset + Vector3.new(GRID_SIZE / 2, GRID_SIZE / 2, GRID_SIZE / 2)
-	return buildingAreaOrigin + self.RelativePosition + blockCenter
+	return buildingAreaOrigin + self.RelativePosition + self:RotateOffset(offset)
 end
 
 -- Get all required block positions (offsets)
@@ -341,6 +355,43 @@ function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: bool
 	local anchorKey = self:_OffsetToKey(Vector3.new(0, 0, 0))
 	if offsetKeyToBlock[anchorKey] then
 		visible[anchorKey] = true
+	end
+
+	-- A part not touching the anchor's part (the Anvil of the Anvil & Lava Pool) starts from
+	-- its own first block, like the anchor: its lowest block, the closest to the anchor
+	local reached = {}
+	local function reachPart(startKey)
+		reached[startKey] = true
+		local stack = { startKey }
+		while #stack > 0 do
+			local key = table.remove(stack)
+			for neighborKey, _ in pairs(neighborMap[key] or {}) do
+				if not reached[neighborKey] then
+					reached[neighborKey] = true
+					table.insert(stack, neighborKey)
+				end
+			end
+		end
+	end
+	if offsetKeyToBlock[anchorKey] then
+		reachPart(anchorKey)
+	end
+
+	local orderedBlocks = table.clone(self.Definition.blocks)
+	table.sort(orderedBlocks, function(a, b)
+		local aBottom = a.offset.Y - getBlockSize(a).Y / 2
+		local bBottom = b.offset.Y - getBlockSize(b).Y / 2
+		if math.abs(aBottom - bBottom) > TOLERANCE then
+			return aBottom < bBottom
+		end
+		return a.offset.Magnitude < b.offset.Magnitude
+	end)
+	for _, blockReq in ipairs(orderedBlocks) do
+		local key = self:_OffsetToKey(blockReq.offset)
+		if not reached[key] then
+			visible[key] = true
+			reachPart(key)
+		end
 	end
 
 	-- Neighbors of filled blocks become visible if all blocks below them are filled.

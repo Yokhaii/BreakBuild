@@ -2,6 +2,7 @@
 	ControlHints Component
 	Bottom right of the HUD: the keys the player can use right now, one per row ("Break [mouse]").
 	  - Left click: UIReducer.PrimaryAction (ControlHintsController), only while aiming at a target
+	  - R Rotate: while placing a blueprint / structure (UIReducer.IsPlacingBlueprint)
 	  - G Drop: while holding a dropable item
 	  - V First / Third person: always
 	Hidden while a menu is open and on touch devices.
@@ -142,13 +143,16 @@ local function ControlHints(_, hooks)
 	if uiState.PrimaryAction then
 		rows.LeftClick = createRow(uiState.PrimaryAction, createMouse(zIndex + 1), 1, zIndex)
 	end
+	if uiState.IsPlacingBlueprint then
+		rows.Rotate = createRow(Config.RotateText, createKey(Config.RotateKey, zIndex + 1), 2, zIndex)
+	end
 	if equippedConfig and equippedConfig.dropable then
-		rows.Drop = createRow(Config.DropText, createKey(Config.DropKey, zIndex + 1), 2, zIndex)
+		rows.Drop = createRow(Config.DropText, createKey(Config.DropKey, zIndex + 1), 3, zIndex)
 	end
 	rows.View = createRow(
 		uiState.IsFirstPerson and Config.ThirdPersonText or Config.FirstPersonText,
 		createKey(Config.ViewKey, zIndex + 1),
-		3,
+		4,
 		zIndex
 	)
 

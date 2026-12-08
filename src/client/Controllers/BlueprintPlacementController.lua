@@ -1,6 +1,9 @@
 --[=[
 	BlueprintPlacementController
 	Handles blueprint placement preview and placement when Blueprint item is equipped
+
+	ROTATION: R (desktop) or the HUD RotateButton (touch) turns the preview 90 degrees around
+	its anchor (BlueprintRotation), always the same way. Every placement starts at 0.
 ]=]
 
 -- Services
@@ -20,7 +23,12 @@ local Knit = require(Packages.Knit)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 local BlueprintFootprint = require(ReplicatedStorage.Shared.Utils.BlueprintFootprint)
+local BlueprintRotation = require(ReplicatedStorage.Shared.Utils.BlueprintRotation)
 local ClientBaseBlueprint = require(StarterPlayer.StarterPlayerScripts.Client.Classes.Blueprints.BaseBlueprint)
+
+-- Rodux
+local Store = require(StarterPlayer.StarterPlayerScripts.Client.Rodux.Store)
+local UIActions = require(StarterPlayer.StarterPlayerScripts.Client.Rodux.Actions.UIActions)
 
 -- Player
 local player = Players.LocalPlayer
@@ -38,6 +46,7 @@ local HIGHLIGHT_VALID_COLOR = Color3.fromRGB(100, 200, 255) -- Blue for valid
 local HIGHLIGHT_INVALID_COLOR = Color3.fromRGB(255, 80, 80) -- Red for invalid
 local HIGHLIGHT_UPGRADE_COLOR = Color3.fromRGB(90, 230, 110) -- Green: upgrade blueprint touching its station
 local DEFAULT_BLOCK_SIZE = Vector3.new(4, 4, 4) -- Default anchor block size
+local ROTATE_KEY = Enum.KeyCode.R
 
 -- Services (to be initialized)
 local BlueprintService
@@ -54,6 +63,7 @@ local previewModel = nil
 local previewGlassModel = nil -- Glass copy for highlights
 local previewHighlight = nil -- Single highlight on the glass model
 local currentPosition = nil -- Position of the anchor (PrimaryPart)
+local currentRotation = 0 -- 0/90/180/270 around the anchor (BlueprintRotation), back to 0 for every placement
 local isValidPlacement = false
 local placementError = nil -- Why the current position is refused, shown on click (upgrades only)
 
@@ -165,7 +175,8 @@ end
 -- Check if all blocks of the blueprint are within building area bounds
 -- anchorPosition: world position of anchor block center
 -- definition: blueprint definition with blocks table
-local function areAllBlocksWithinBounds(anchorPosition: Vector3, definition, areaOrigin: Vector3): boolean
+-- rotation: 0/90/180/270 around the anchor
+local function areAllBlocksWithinBounds(anchorPosition: Vector3, definition, rotation: number, areaOrigin: Vector3): boolean
 	if not definition or not definition.blocks then
 		return false
 	end
@@ -177,7 +188,7 @@ local function areAllBlocksWithinBounds(anchorPosition: Vector3, definition, are
 
 		-- Calculate this block's world position (anchor + offset)
 		-- Offset is in world units, block center = anchor center + offset + half block size adjustment
-		local blockCenter = anchorPosition + blockReq.offset
+		local blockCenter = anchorPosition + BlueprintRotation.RotateOffset(blockReq.offset, rotation)
 
 		if not isBlockWithinBounds(blockCenter, blockSize, areaOrigin) then
 			return false
@@ -338,6 +349,32 @@ local function hideMobilePreview()
 	if previewGlassModel then previewGlassModel.Parent = nil end
 end
 
+-- Same checks as the server for the anchor at anchorPosition (world), turned by currentRotation:
+-- inside the BuildingArea, no overlap, and upgrades must touch their station (sets placementError)
+local function isPlacementValid(anchorPosition: Vector3): boolean
+	local areaOrigin = getBuildingAreaOrigin()
+	local isValid = areAllBlocksWithinBounds(anchorPosition, currentDefinition, currentRotation, areaOrigin)
+	placementError = nil
+
+	local anchorRelative = anchorPosition - areaOrigin
+	if isValid then
+		for _, blueprint in pairs(activeBlueprints) do
+			if blueprint.Definition and BlueprintFootprint.Overlaps(currentDefinition, anchorRelative, currentRotation, blueprint.Definition, blueprint.RelativePosition, blueprint.Rotation) then
+				isValid = false
+				break
+			end
+		end
+	end
+	if isValid and currentDefinition.upgrade
+		and not BlueprintFootprint.FindUpgradeTarget(currentDefinition, anchorRelative, currentRotation, activeBlueprints)
+	then
+		isValid = false
+		placementError = "Place it touching your " .. currentDefinition.upgrade.stationType
+	end
+
+	return isValid
+end
+
 -- Compute blueprint position from screen coordinates (shared by desktop and mobile)
 local function computeBlueprintPosition(screenX: number, screenY: number): (Vector3?, boolean)
 	local _, area = getBuildingZone()
@@ -382,27 +419,7 @@ local function computeBlueprintPosition(screenX: number, screenY: number): (Vect
 	)
 	clampedPosition = snapToGridForBlockSize(clampedPosition, anchorBlockSize)
 
-	local isValid = areAllBlocksWithinBounds(clampedPosition, currentDefinition, areaOrigin)
-	placementError = nil
-
-	-- Same checks as the server: no overlap, and upgrades must touch their station
-	local anchorRelative = clampedPosition - areaOrigin
-	if isValid then
-		for _, blueprint in pairs(activeBlueprints) do
-			if blueprint.Definition and BlueprintFootprint.Overlaps(currentDefinition, anchorRelative, blueprint.Definition, blueprint.RelativePosition) then
-				isValid = false
-				break
-			end
-		end
-	end
-	if isValid and currentDefinition.upgrade
-		and not BlueprintFootprint.FindUpgradeTarget(currentDefinition, anchorRelative, activeBlueprints)
-	then
-		isValid = false
-		placementError = "Place it touching your " .. currentDefinition.upgrade.stationType
-	end
-
-	return clampedPosition, isValid
+	return clampedPosition, isPlacementValid(clampedPosition)
 end
 
 -- Apply computed position to preview models and highlight
@@ -410,13 +427,15 @@ local function applyBlueprintPreviewPosition(position: Vector3, isValid: boolean
 	currentPosition = position
 	isValidPlacement = isValid
 
+	local anchorCFrame = CFrame.new(position) * BlueprintRotation.ToCFrame(currentRotation)
+
 	if previewModel.PrimaryPart then
-		previewModel:SetPrimaryPartCFrame(CFrame.new(position))
+		previewModel:SetPrimaryPartCFrame(anchorCFrame)
 	end
 
 	if previewGlassModel then
 		if previewGlassModel:IsA("Model") and previewGlassModel.PrimaryPart then
-			previewGlassModel:SetPrimaryPartCFrame(CFrame.new(position))
+			previewGlassModel:SetPrimaryPartCFrame(anchorCFrame)
 		end
 	end
 
@@ -531,8 +550,10 @@ local function startPlacementMode(blueprintType, forStructure, structureItemName
 	placementMode = true
 	currentBlueprintType = blueprintType
 	currentDefinition = definition
+	currentRotation = 0
 	isStructurePlacement = forStructure or false
 	currentStructureItemName = structureItemName
+	Store:dispatch(UIActions.setPlacingBlueprint(true))
 
 	-- Get anchor block size for proper grid snapping
 	anchorBlockSize = getAnchorBlockSize(definition)
@@ -564,6 +585,8 @@ local function stopPlacementMode()
 	currentBlueprintType = nil
 	currentDefinition = nil
 	currentPosition = nil
+	currentRotation = 0
+	Store:dispatch(UIActions.setPlacingBlueprint(false))
 	isValidPlacement = false
 	placementError = nil
 	anchorBlockSize = DEFAULT_BLOCK_SIZE
@@ -663,7 +686,7 @@ local function onMouseClick()
 
 	if isStructurePlacement then
 		-- Place completed structure via server
-		BlueprintService:PlaceStructure(currentPosition, currentStructureItemName)
+		BlueprintService:PlaceStructure(currentPosition, currentStructureItemName, currentRotation)
 			:andThen(function(success, structureIdOrError)
 				if success then
 					print("[BlueprintPlacementController] Structure placed:", structureIdOrError)
@@ -682,7 +705,7 @@ local function onMouseClick()
 			end)
 	else
 		-- Place blueprint via server
-		BlueprintService:PlaceBlueprint(currentPosition, currentBlueprintType)
+		BlueprintService:PlaceBlueprint(currentPosition, currentBlueprintType, currentRotation)
 			:andThen(function(success, blueprintIdOrError)
 				if success then
 					print("[BlueprintPlacementController] Blueprint placed:", blueprintIdOrError)
@@ -699,6 +722,20 @@ local function onMouseClick()
 			:catch(function(err)
 				warn("[BlueprintPlacementController] Error placing blueprint:", err)
 			end)
+	end
+end
+
+-- Turn the preview 90 degrees around its anchor (R / HUD RotateButton)
+local function rotatePlacement()
+	if not placementMode or not currentDefinition then
+		return
+	end
+
+	currentRotation = BlueprintRotation.Next(currentRotation)
+
+	-- Desktop follows the mouse every frame; a touch preview stays where it is, so turn it now
+	if isMobile and mobilePreviewActive and currentPosition and previewModel then
+		applyBlueprintPreviewPosition(currentPosition, isPlacementValid(currentPosition))
 	end
 end
 
@@ -873,7 +910,7 @@ local function onBlueprintBlockFilled(blueprintId, offset, blockType, isCorrect)
 
 			for _, child in ipairs(zone:GetChildren()) do
 				local blockId = child:FindFirstChild("BlockId")
-				if blockId and child:IsA("Model") or child:IsA("BasePart") then
+				if blockId and (child:IsA("Model") or child:IsA("BasePart")) then
 					local blockPos
 					if child:IsA("Model") and child.PrimaryPart then
 						blockPos = child.PrimaryPart.Position
@@ -942,6 +979,11 @@ end
 -- Whether the blueprint/structure preview is shown under the cursor
 function BlueprintPlacementController:IsPreviewVisible()
 	return placementMode and previewModel ~= nil and previewModel.Parent ~= nil
+end
+
+-- Turn the placement preview 90 degrees (HUD RotateButton on touch, R on desktop)
+function BlueprintPlacementController:RotatePlacement()
+	rotatePlacement()
 end
 
 -- Start placement mode externally (e.g., from UI)
@@ -1021,6 +1063,13 @@ function BlueprintPlacementController:KnitStart()
 			updatePreview()
 		end
 	end)
+
+	-- R turns the preview while placing
+	Knit.GetController("KeybindController"):Register("RotateBlueprint", ROTATE_KEY, rotatePlacement, {
+		condition = function()
+			return placementMode
+		end,
+	})
 
 	-- Handle input
 	UserInputService.InputBegan:Connect(onInputBegan)

@@ -1,6 +1,7 @@
 --[=[
 	RecipeFilter
-	Toggle buttons above the Workbench recipe list ("Default", "Tier 1", "Tier 2"...).
+	Toggle buttons above a station's recipe list (Workbench: "Default", "Tier 1", "Tier 2"...;
+	Furnace: "Tier 1", "Tier 2"...).
 	Only one can be selected at a time; with none selected the list shows every recipe.
 	Props: Filters = { key } ("Default" or a tier number), Active = selected key or nil, OnToggle(key),
 	Size, Position, ZIndex

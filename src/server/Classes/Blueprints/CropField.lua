@@ -38,7 +38,7 @@ function CropField.new(data)
 		end
 	end
 
-	self._AnchorPosition = nil
+	self._AnchorCFrame = nil
 	self._PlotVisuals = {} -- [plotIndex] = { key = "WheatSeeds:2", model = Model }
 
 	return self
@@ -50,7 +50,7 @@ end
 
 function CropField:CreateCompletedModel(buildingAreaOrigin: Vector3, parentZone: Instance?): Model?
 	local model = ServerBaseBlueprint.CreateCompletedModel(self, buildingAreaOrigin, parentZone)
-	self._AnchorPosition = buildingAreaOrigin + self.RelativePosition
+	self._AnchorCFrame = self:GetAnchorCFrame(buildingAreaOrigin)
 	self._PlotVisuals = {}
 
 	if model then
@@ -73,7 +73,7 @@ end
 -- Swaps a plot's model only when its crop or growth stage changed
 function CropField:SyncPlots(plots, now: number)
 	local model = self.CompletedModel
-	if not model or not model.Parent or not self._AnchorPosition then return end
+	if not model or not model.Parent or not self._AnchorCFrame then return end
 
 	for plotIndex, top in ipairs(self.PlotTops) do
 		local plot = plots[tostring(plotIndex)]
@@ -99,7 +99,7 @@ function CropField:SyncPlots(plots, now: number)
 			local cropModel = template:Clone()
 			cropModel.Name = "Crop_" .. plotIndex
 			cropModel:SetAttribute("PlotIndex", plotIndex)
-			cropModel:PivotTo(CFrame.new(self._AnchorPosition + top))
+			cropModel:PivotTo(self._AnchorCFrame * CFrame.new(top))
 			cropModel.Parent = model
 			self._PlotVisuals[plotIndex] = { key = key, model = cropModel }
 		end

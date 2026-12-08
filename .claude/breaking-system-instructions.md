@@ -216,6 +216,9 @@ UNDERGROUND REVEAL:
   - Max depth: 10 layers
   - Bedrock floor (unbreakable) at bottom
 
+LIQUIDS (not breakables, scooped with an Iron Bucket, see building doc section 13):
+  - Water pools on the flat ground at Y=0 (WaterPools), lava pockets from Y=-4 (OreConfig.Lava)
+
 CYCLE RESET:
   - Every 480 seconds (8 minutes)
   - Destroys all blocks, generates new terrain with new seed

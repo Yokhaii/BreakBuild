@@ -100,6 +100,20 @@ local Structures = {
 		blueprintType = "TanningRack",
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.TanningRack",
 	},
+
+	CompletedAnvilLavaPool = {
+		name = "CompletedAnvilLavaPool",
+		displayName = "Anvil & Lava Pool",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Anvil & Lava Pool. Place it touching your Furnace to upgrade it to Tier 2.",
+		modelPath = "Assets.Items.CompletedAnvilLavaPool",
+		isStructure = true,
+		blueprintType = "AnvilLavaPool",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.AnvilLavaPool",
+	},
 }
 
 return Structures

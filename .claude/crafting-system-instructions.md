@@ -129,8 +129,9 @@ STATION TIERS (requiredTier):
     tier nil = ignore tiers
   - UI: activeSession.tier -> Config.IngredientSlotsByTier (Workbench {2, 3, 3, 3},
     Furnace {1, 2, 3, 3}); the Workbench title reads "Workbench · Tier 2"
-  - Workbench recipe filters (Components/RecipeFilter): toggle buttons above the list,
-    "Default" (backpack/Inventory recipes) + "Tier N" for each tier that has recipes here.
+  - Recipe filters (shared Roact/Components/Crafting/RecipeFilter, Workbench + Furnace):
+    toggle buttons above the list, "Tier N" for each tier that has recipes here (the
+    Workbench also has "Default" first, for the backpack/Inventory recipes).
     ONE selected at a time (selecting another replaces it, clicking the selected one clears
     it); none selected = every recipe. Local UI state, resets on reopen.
 
@@ -149,15 +150,17 @@ WORKBENCH (stationType = "Workbench"):
   --- Tier 2 (Tanning Rack touching the Workbench, requiredTier = 2) ---
   Leather (5s):      2 CowSkin → 1 Leather
   Iron tier (5s):    3 IronIngot + 2 Stick + 2 Leather → 1 IronPickaxe/Axe/Shovel/Sword
+  IronBucket (5s):   6 IronIngot + 2 Leather → 1 IronBucket
 
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot
   Sand (4s):         1 Dirt → 1 Sand
-  SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
-  GoldIngot (15s):   4 RawGold + Tier 2 fuel → 1 GoldIngot
   IronHalfBlock (10s): 4 IronIngot → 1 IronHalfBlock (no fuel, 2x2x2 building block)
   Cooking (6s, Tier 1 fuel x1): Steak → CookedSteak | SheepMeat → CookedMutton |
                      RawChicken → CookedChicken
+  --- Tier 2 (Anvil & Lava Pool touching the Furnace, requiredTier = 2) ---
+  SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
+  GoldIngot (15s):   4 RawGold + Tier 2 fuel x4 → 1 GoldIngot
 
 STONECUTTER (stationType = "StoneCutter"):
   HalfStone (3s):    1 Stone → 4 HalfStone

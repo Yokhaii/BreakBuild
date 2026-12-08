@@ -26,6 +26,7 @@ local Knit = require(ReplicatedStorage.Packages.Knit)
 local Client = StarterPlayer.StarterPlayerScripts.Client
 local Components = Client.Roact.Components
 local PanelFrame = require(Components.Frames.PanelFrame)
+local RecipeFilter = require(Components.Crafting.RecipeFilter)
 local TopPanelFrame = require(Components.Frames.TopPanelFrame)
 local FancyText = require(Components.Global.FancyText)
 local ItemSlot = require(Components.Global.ItemSlot)
@@ -37,6 +38,7 @@ local PoolFill = require(Client.Modules.CraftingUtils.PoolFill)
 local StationCraft = require(Client.Modules.CraftingUtils.StationCraft)
 local TutorialTargets = require(Client.Modules.TutorialTargets)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
+local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 
 local Store = require(Client.Rodux.Store)
@@ -127,6 +129,7 @@ local function FurnaceApplication(props, hooks)
 	local pool = craftingPoolState.Pool or {}
 
 	local selectedRecipeId, setSelectedRecipeId = hooks.useState(nil)
+	local activeFilter, setActiveFilter = hooks.useState(nil) -- one tier at a time, nil = all recipes
 	local craftProgress, setCraftProgress = hooks.useState(0)
 
 	local activeSession = craftingState.ActiveSession
@@ -137,6 +140,32 @@ local function FurnaceApplication(props, hooks)
 	local recipes = activeSession and activeSession.recipes or {}
 	local tier = activeSession and activeSession.tier or 1
 	local ingredientSlotCount = Config.IngredientSlotsByTier[tier] or Config.IngredientSlotsByTier[1]
+
+	-- Recipe filters: one per tier that has recipes here
+	local filterKeys, hasFilter = {}, {}
+	for _, recipe in pairs(recipes) do
+		local key = Recipes.GetRequiredTier(recipe)
+		if not hasFilter[key] then
+			hasFilter[key] = true
+			table.insert(filterKeys, key)
+		end
+	end
+	table.sort(filterKeys)
+
+	local shownRecipes = recipes
+	if activeFilter ~= nil then
+		shownRecipes = {}
+		for recipeId, recipe in pairs(recipes) do
+			if Recipes.GetRequiredTier(recipe) == activeFilter then
+				shownRecipes[recipeId] = recipe
+			end
+		end
+	end
+
+	-- Selecting a filter replaces the previous one; clicking the selected one clears it
+	local function onToggleFilter(key)
+		setActiveFilter(activeFilter ~= key and key or nil)
+	end
 
 	local ingredientRowRef = hooks.useValue(Roact.createRef())
 	local fuelRowRef = hooks.useValue(Roact.createRef())
@@ -597,9 +626,18 @@ local function FurnaceApplication(props, hooks)
 			Title = "Recipes",
 			ZIndex = 11,
 		}, {
+			RecipeFilter = Roact.createElement(RecipeFilter, {
+				Size = Config.RecipeFilterSize,
+				Position = Config.RecipeFilterPosition,
+				Filters = filterKeys,
+				Active = activeFilter,
+				OnToggle = onToggleFilter,
+				ZIndex = 12,
+			}),
 			RecipeList = Roact.createElement(RecipeList, {
-				Size = UDim2.fromScale(1, 1),
-				Recipes = recipes,
+				Size = Config.RecipeListSize,
+				Position = Config.RecipeListPosition,
+				Recipes = shownRecipes,
 				OnRecipeSelect = onRecipeSelect,
 				OnRemove = nil,
 				SelectedRecipeId = matchedRecipe and matchedRecipe.id or nil,

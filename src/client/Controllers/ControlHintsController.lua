@@ -6,6 +6,8 @@
 	  - Sword aiming at a mob in range               -> "Attack"
 	  - Hammer aiming at something it can remove    -> "Remove"
 	  - Block with its placement preview shown       -> "Place"
+	  - Filled bucket with its placement preview     -> "Place"
+	  - Empty bucket aiming at water / lava          -> "Fill"
 	  - Blueprint / structure with its preview shown -> "Place"
 	  - Item a hovered ghost blueprint still needs  -> "Place" (BirdNest Feathers / Sticks)
 	  - Anything else: a hovered structure can name an action with GetHoverAction(screenPosition)
@@ -38,6 +40,7 @@ local BreakingController
 local BuildingController
 local BlueprintPlacementController
 local CombatController
+local BucketController
 
 local function getEquippedItemConfig()
 	local inventory = Store:getState().InventoryReducer
@@ -77,8 +80,11 @@ local function computePrimaryAction(): string?
 	if itemConfig.isCombatTool then
 		return if CombatController:GetAimedMob() then "Attack" else nil
 	end
-	if itemConfig.type == "Block" then
-		return if BuildingController:IsPreviewVisible() then "Place" else nil
+	if itemConfig.type == "Block" or itemConfig.liquidBlock then
+		return if BuildingController:IsPreviewVisible() or BuildingController:GetDepositTarget() then "Place" else nil
+	end
+	if itemConfig.bucketFills then
+		return if BucketController:GetTarget() then "Fill" else nil
 	end
 	if itemConfig.isBlueprintTool or itemConfig.isStructure then
 		return if BlueprintPlacementController:IsPreviewVisible() then "Place" else nil
@@ -100,6 +106,7 @@ function ControlHintsController:KnitStart()
 	BuildingController = Knit.GetController("BuildingController")
 	BlueprintPlacementController = Knit.GetController("BlueprintPlacementController")
 	CombatController = Knit.GetController("CombatController")
+	BucketController = Knit.GetController("BucketController")
 
 	-- Heartbeat runs after the RenderStepped / Heartbeat hover updates of the other controllers
 	RunService.Heartbeat:Connect(function()

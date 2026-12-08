@@ -607,8 +607,9 @@ local function updateBlueprintPreviewMode()
 		return
 	end
 
-	-- Building mode: the ghost keeps its own per-slot highlights
-	if targetType == "blueprint" and buildingMode then
+	-- Building mode: the ghost keeps its own per-slot highlights, unless the equipped item
+	-- goes in it (a Lava Bucket for the Anvil & Lava Pool)
+	if targetType == "blueprint" and buildingMode and not canDepositInto(target) then
 		return
 	end
 
@@ -1090,6 +1091,9 @@ local function onItemEquipped(slot: number, itemName: string)
 	elseif itemConfig and itemConfig.type == "Block" and itemConfig.blockSize then
 		-- Start building mode
 		startBuildingMode(itemName)
+	elseif itemConfig and itemConfig.liquidBlock then
+		-- Filled bucket: place its liquid block (BuildingService:PlaceBlock empties the bucket)
+		startBuildingMode(itemConfig.liquidBlock)
 	else
 		-- Not a block or removal tool, stop both modes if active
 		if buildingMode then
@@ -1196,8 +1200,10 @@ local function onMouseClick()
 		return
 	end
 
-	-- Handle click on a ghost blueprint while holding an item it needs
-	if hoveredPreviewBlueprint and hoveredPreviewType == "blueprint" and not buildingMode then
+	-- Handle click on a ghost blueprint while holding an item it needs (a filled bucket is in
+	-- building mode, but the ghost takes the bucket instead of the liquid being poured)
+	if hoveredPreviewBlueprint and hoveredPreviewType == "blueprint"
+		and (not buildingMode or canDepositInto(hoveredPreviewBlueprint)) then
 		depositIntoBlueprint(hoveredPreviewBlueprint)
 		return
 	end
@@ -1299,6 +1305,10 @@ local function onInputBegan(input, gameProcessed)
 				end
 				return
 			elseif targetType == "blueprint" then
+				if canDepositInto(target) then
+					depositIntoBlueprint(target)
+					return
+				end
 				local bpId = target:FindFirstChild("BlueprintId")
 				if bpId and bpId.Value then
 					BlueprintService:AutoFillBlueprintSlot(bpId.Value, currentBlockItem)
@@ -1432,7 +1442,7 @@ end
 
 -- Ghost blueprint under the cursor that the equipped item can be put in (definition.items)
 function BuildingController:GetDepositTarget(): Model?
-	if hoveredPreviewType ~= "blueprint" or buildingMode then
+	if hoveredPreviewType ~= "blueprint" or (buildingMode and not canDepositInto(hoveredPreviewBlueprint)) then
 		return nil
 	end
 	return hoveredPreviewBlueprint

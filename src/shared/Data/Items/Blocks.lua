@@ -138,6 +138,35 @@ local Blocks = {
 		description = "Coal ore vein found underground",
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.CoalOreBlock",
 	},
+
+	-- Liquids: never in the inventory, only carried in a bucket (bucketItem). They don't flow,
+	-- can't be broken or hammered, and players walk through them (BucketConfig collision groups)
+	Water = {
+		name = "Water",
+		displayName = "Water",
+		type = "Block",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "Still water",
+		blockSize = Vector3.new(4, 4, 4),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.Water",
+		isLiquid = true,
+		bucketItem = "WaterBucket",
+	},
+	Lava = {
+		name = "Lava",
+		displayName = "Lava",
+		type = "Block",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "Glowing lava from deep underground",
+		blockSize = Vector3.new(4, 4, 4),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.Lava",
+		isLiquid = true,
+		bucketItem = "LavaBucket",
+	},
 }
 
 return Blocks

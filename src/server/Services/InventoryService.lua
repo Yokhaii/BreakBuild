@@ -844,6 +844,26 @@ function InventoryService:WearEquippedTool(player: Player)
 	fireInventoryUpdate(self, player, inventory)
 end
 
+-- Turns the equipped hotbar item into another item in the same slot (same id) and re-equips it,
+-- so the held model follows: IronBucket <-> WaterBucket / LavaBucket
+function InventoryService:ReplaceEquippedItem(player: Player, newItemName: string): boolean
+	local inventory = getInventory(player)
+	if not inventory then return false end
+
+	local slot = inventory.EquippedSlot
+	if slot == nil or slot == 0 then return false end
+
+	local item = inventory.Hotbar[slot]
+	if not item or not ItemData.GetItem(newItemName) then return false end
+
+	item.itemName = newItemName
+	item.quantity = 1
+	if not self:EquipItem(player, slot) then
+		fireInventoryUpdate(self, player, inventory)
+	end
+	return true
+end
+
 function InventoryService:UnequipItem(player: Player): boolean
 	local inventory = getInventory(player)
 	if not inventory or inventory.EquippedSlot == nil then

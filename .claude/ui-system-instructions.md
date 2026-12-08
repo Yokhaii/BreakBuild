@@ -126,7 +126,8 @@ ScreenGui (IgnoreGuiInset, ZIndexBehavior = Global)
     │   ├── SpawnButton
     │   ├── ViewButton (first person / normal view toggle, see CameraController)
     │   ├── ObjectivesTracker (main + pinned objectives, see objective doc)
-    │   └── ControlHints (bottom right key hints, see section 9)
+    │   ├── ControlHints (bottom right key hints, see section 9)
+    │   └── RotateButton (touch only, while placing a blueprint; left of the jump button)
     │
     ├── Objectives (full objective list, CurrentFrame == "Objectives")
     │
@@ -160,6 +161,7 @@ Complete state tree:
       CurrentFrame = "HUD",           -- "HUD" | "None" | station names
       IsFirstPerson = false,          -- set by CameraController
       PrimaryAction = nil,            -- left click hint text, set by ControlHintsController
+      IsPlacingBlueprint = false,     -- blueprint preview active, set by BlueprintPlacementController
     },
 
     InventoryReducer = {
@@ -289,6 +291,7 @@ ACTIVE KEYBINDS:
   H: Toggle hammer equip (condition: in BuildingArea)
   G: Drop one of the equipped item
   V: Toggle first person / normal view (CameraController)
+  R: Rotate the blueprint / structure preview (BlueprintPlacementController, placement mode)
   N: Toggle the Mob Spawner dev panel (MobController, dev players only)
 
 CAMERA (src/client/Controllers/CameraController.lua):
@@ -313,6 +316,7 @@ CONTROL HINTS (HUD/Components/ControlHints + Controllers/ControlHintsController.
       Item a hovered ghost still needs + BuildingController:GetDepositTarget() -> "Place"
       otherwise: hovered structure's client class GetHoverAction(screenPosition)
         (CropField: "Plant" with seeds on an empty plot)
+  - R Rotate: while placing a blueprint / structure (UIReducer.IsPlacingBlueprint)
   - G Drop: only when the equipped item is dropable
   - V First person / Third person: always
   New item action: add a branch in computePrimaryAction, or GetHoverAction on a

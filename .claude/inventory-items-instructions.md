@@ -150,6 +150,8 @@ STRUCTURE-SPECIFIC:
 BLOCKS:
   Dirt (4x4x4) | Grass (4x4x4) | Stone (4x4x4) | Sand (4x4x4)
   Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | IronHalfBlock (2x2x2) | Bedrock (4x4x4)
+  Water / Lava (4x4x4, isLiquid): never in the inventory, carried in a bucket
+  (building-system-instructions.md section 13)
 
 ORES:
   StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
@@ -168,6 +170,8 @@ TOOLS (Combat):
 
 TOOLS (Special):
   Hammer (slot 0, removal tool, non-droppable)
+  IronBucket (bucketFills) / WaterBucket / LavaBucket (liquidBlock): scoop and pour liquids.
+  InventoryService:ReplaceEquippedItem(player, itemName) swaps the bucket in its slot.
 
 SEEDS (type "Seed", hotbar, see CropData):
   WheatSeeds | CarrotSeeds | MelonSeeds

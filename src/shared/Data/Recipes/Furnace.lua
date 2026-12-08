@@ -42,10 +42,12 @@ return {
 			{ itemName = "Sand", quantity = 1 },
 		},
 	},
+	-- Tier 2 (Anvil & Lava Pool)
 	SteelIngot = {
 		id = "SteelIngot",
 		displayName = "Steel Ingot",
 		stationType = "Furnace",
+		requiredTier = 2,
 		craftTime = 300,
 		order = 4,
 		inputs = {
@@ -61,6 +63,7 @@ return {
 		id = "GoldIngot",
 		displayName = "Gold Ingot",
 		stationType = "Furnace",
+		requiredTier = 2,
 		craftTime = 15,
 		order = 5,
 		inputs = {

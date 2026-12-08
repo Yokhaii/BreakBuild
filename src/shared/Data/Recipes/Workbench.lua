@@ -194,4 +194,19 @@ return {
 			{ itemName = "IronSword", quantity = 1 },
 		},
 	},
+	IronBucket = {
+		id = "IronBucket",
+		displayName = "Iron Bucket",
+		stationType = "Workbench",
+		requiredTier = 2,
+		craftTime = 5,
+		order = 14,
+		inputs = {
+			{ itemName = "IronIngot", quantity = 6 },
+			{ itemName = "Leather", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "IronBucket", quantity = 1 },
+		},
+	},
 }

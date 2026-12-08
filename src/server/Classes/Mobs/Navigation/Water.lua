@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MobConfig = require(ReplicatedStorage.Shared.Config.MobConfig)
+local WaterZones = require(ReplicatedStorage.Shared.Utils.WaterZones)
 
 local Water = {}
 
@@ -34,16 +35,7 @@ function Water.Init()
 end
 
 function Water.IsInWater(position: Vector3): boolean
-	for _, part in ipairs(CollectionService:GetTagged(MobConfig.WaterTag)) do
-		if part:IsA("BasePart") then
-			local localPosition = part.CFrame:PointToObjectSpace(position)
-			local half = part.Size / 2
-			if math.abs(localPosition.X) <= half.X and math.abs(localPosition.Y) <= half.Y and math.abs(localPosition.Z) <= half.Z then
-				return true
-			end
-		end
-	end
-	return false
+	return WaterZones.IsInWater(position)
 end
 
 -- Can a mob of this habitat stand at this position (a point just above the ground)?

@@ -6,4 +6,5 @@ return {
 	CompletedCropField = "92204017699849",
 	CompletedDriller = "108061547732887",
 	CompletedTanningRack = "119864659824191",
+	CompletedAnvilLavaPool = "92392251648479",
 }

@@ -22,6 +22,7 @@ local BirdNest = require(script.BirdNest)
 local CropField = require(script.CropField)
 local Driller = require(script.Driller)
 local TanningRack = require(script.TanningRack)
+local AnvilLavaPool = require(script.AnvilLavaPool)
 
 local Blueprints = {}
 
@@ -34,6 +35,7 @@ Blueprints.Definitions = {
 	CropField = CropField,
 	Driller = Driller,
 	TanningRack = TanningRack,
+	AnvilLavaPool = AnvilLavaPool,
 }
 
 -- Get blueprint definition by ID or name (flexible lookup)

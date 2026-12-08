@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
 local BlueprintFootprint = require(ReplicatedStorage.Shared.Utils.BlueprintFootprint)
+local BlueprintRotation = require(ReplicatedStorage.Shared.Utils.BlueprintRotation)
 local ServerBaseBlueprint = require(game:GetService("ServerScriptService").Server.Classes.Blueprints.BaseBlueprint)
 
 -- Services (to be initialized)
@@ -177,7 +178,8 @@ end
 -- Check if ALL blocks of the blueprint are within building area bounds
 -- anchorPosition: position of anchor block center relative to area origin
 -- definition: blueprint definition with blocks table
-local function areAllBlocksWithinBounds(anchorRelativePosition: Vector3, definition): boolean
+-- rotation: 0/90/180/270 around the anchor (BlueprintRotation)
+local function areAllBlocksWithinBounds(anchorRelativePosition: Vector3, definition, rotation: number): boolean
 	if not definition or not definition.blocks then
 		return false
 	end
@@ -190,7 +192,7 @@ local function areAllBlocksWithinBounds(anchorRelativePosition: Vector3, definit
 		local blockSize = blockConfig and blockConfig.blockSize or DEFAULT_BLOCK_SIZE
 
 		-- Calculate this block's relative position (anchor + offset)
-		local blockCenter = anchorRelativePosition + blockReq.offset
+		local blockCenter = anchorRelativePosition + BlueprintRotation.RotateOffset(blockReq.offset, rotation)
 
 		if not isBlockWithinBounds(blockCenter, blockSize) then
 			print("[BlueprintService] Block out of bounds:", blockReq.blockType, "at", blockCenter)
@@ -209,7 +211,7 @@ local function notifyStationTier(player, blueprint)
 
 	local station = blueprint
 	if blueprint.Definition.upgrade then
-		station = BlueprintFootprint.FindUpgradeTarget(blueprint.Definition, blueprint.RelativePosition, blueprints)
+		station = BlueprintFootprint.FindUpgradeTarget(blueprint.Definition, blueprint.RelativePosition, blueprint.Rotation, blueprints)
 	end
 	if not station then return end
 
@@ -266,18 +268,18 @@ local function onBlueprintCompleted(player, blueprint)
 end
 
 -- Compute the AABB (relative to the area origin) of a blueprint given its anchor center position
-local function getBlueprintAABB(anchorRelative, definition)
-	return BlueprintFootprint.GetAABB(definition, anchorRelative)
+local function getBlueprintAABB(anchorRelative, definition, rotation)
+	return BlueprintFootprint.GetAABB(definition, anchorRelative, rotation)
 end
 
 -- Check if blueprint overlaps with existing blueprints for this player
-local function hasCollision(player, anchorRelative, definition)
+local function hasCollision(player, anchorRelative, definition, rotation)
 	local blueprints = playerBlueprints[player]
 	if not blueprints then return false end
 
 	for _, blueprint in pairs(blueprints) do
 		if not blueprint.Definition then continue end
-		if BlueprintFootprint.Overlaps(definition, anchorRelative, blueprint.Definition, blueprint.RelativePosition) then
+		if BlueprintFootprint.Overlaps(definition, anchorRelative, rotation, blueprint.Definition, blueprint.RelativePosition, blueprint.Rotation) then
 			return true
 		end
 	end
@@ -286,10 +288,10 @@ local function hasCollision(player, anchorRelative, definition)
 end
 
 -- Upgrade blueprints (definition.upgrade) must touch a completed station of their type
-local function getUpgradePlacementError(player, anchorRelative, definition)
+local function getUpgradePlacementError(player, anchorRelative, definition, rotation)
 	if not definition.upgrade then return nil end
 
-	local target = BlueprintFootprint.FindUpgradeTarget(definition, anchorRelative, playerBlueprints[player] or {})
+	local target = BlueprintFootprint.FindUpgradeTarget(definition, anchorRelative, rotation, playerBlueprints[player] or {})
 	if not target then
 		return "Must touch your " .. definition.upgrade.stationType
 	end
@@ -317,11 +319,25 @@ local function hasInventoryItem(inventory, itemName)
 	return false
 end
 
+-- Rotation sent by a client: 0/90/180/270, nil = 0 (BlueprintRotation). Anything else -> nil
+local function readRotation(rotation): number?
+	if rotation == nil then
+		return 0
+	end
+	return BlueprintRotation.IsValid(rotation) and rotation or nil
+end
+
 --|| Public Functions ||--
 
 -- Place a new blueprint
-function BlueprintService:PlaceBlueprint(player, position, blueprintType)
-	print("[BlueprintService] PlaceBlueprint called:", player.Name, blueprintType)
+-- rotation: 0/90/180/270 around the anchor (nil = 0)
+function BlueprintService:PlaceBlueprint(player, position, blueprintType, rotation)
+	print("[BlueprintService] PlaceBlueprint called:", player.Name, blueprintType, rotation)
+
+	rotation = readRotation(rotation)
+	if not rotation then
+		return false, "Invalid rotation"
+	end
 
 	-- Get blueprint definition
 	local definition = BlueprintDefinitions.GetDefinition(blueprintType)
@@ -350,17 +366,17 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType)
 	print("[BlueprintService] Anchor block size:", anchorBlockSize)
 
 	-- Validate placement - check each block individually
-	if not areAllBlocksWithinBounds(anchorRelative, definition) then
+	if not areAllBlocksWithinBounds(anchorRelative, definition, rotation) then
 		print("[BlueprintService] Bounds check FAILED")
 		return false, "Outside building area"
 	end
 	print("[BlueprintService] Bounds check PASSED")
 
-	if hasCollision(player, anchorRelative, definition) then
+	if hasCollision(player, anchorRelative, definition, rotation) then
 		return false, "Overlapping with existing structure"
 	end
 
-	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition, rotation)
 	if upgradeError then
 		return false, upgradeError
 	end
@@ -408,7 +424,7 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType)
 			y = anchorRelative.Y,
 			z = anchorRelative.Z,
 		},
-		rotation = 0,
+		rotation = rotation,
 		ownerId = player.UserId,
 		completedAt = 0,
 		filledBlocks = {},
@@ -458,19 +474,20 @@ function BlueprintService:GetBlueprintAtPosition(player, worldPosition)
 	for _, blueprint in pairs(blueprints) do
 		if not blueprint.Definition then continue end
 
-		local bpMin, bpMax = getBlueprintAABB(blueprint.RelativePosition, blueprint.Definition)
+		local bpMin, bpMax = getBlueprintAABB(blueprint.RelativePosition, blueprint.Definition, blueprint.Rotation)
 
 		-- Check if position is within blueprint AABB
 		if relativePos.X >= bpMin.X and relativePos.X < bpMax.X and
 		   relativePos.Y >= bpMin.Y and relativePos.Y < bpMax.Y and
 		   relativePos.Z >= bpMin.Z and relativePos.Z < bpMax.Z then
-			-- Calculate offset relative to anchor (round to nearest integer for float safety)
+			-- Calculate offset relative to anchor (round to nearest integer for float safety),
+			-- back in the definition's unrotated space
 			local rawOffset = relativePos - blueprint.RelativePosition
-			local offset = Vector3.new(
+			local offset = blueprint:UnrotateOffset(Vector3.new(
 				math.round(rawOffset.X),
 				math.round(rawOffset.Y),
 				math.round(rawOffset.Z)
-			)
+			))
 
 			return blueprint, offset
 		end
@@ -545,7 +562,11 @@ function BlueprintService:DepositItem(player, blueprintId)
 		return false, "This blueprint doesn't need more " .. displayName
 	end
 
-	if not InventoryService:RemoveItem(player, equippedItem.id, 1) then
+	-- A filled bucket (LavaBucket) only gives its liquid: the player keeps the empty bucket
+	local consumed = if itemConfig and itemConfig.emptyBucket
+		then InventoryService:ReplaceEquippedItem(player, itemConfig.emptyBucket)
+		else InventoryService:RemoveItem(player, equippedItem.id, 1)
+	if not consumed then
 		return false, "Failed to consume item"
 	end
 
@@ -664,8 +685,13 @@ function BlueprintService:RemoveUncompletedBlueprint(player, blueprintId)
 		end
 	end
 
-	-- Return the items put in the blueprint (definition.items), tossed in front of the player if full
+	-- Return the items put in the blueprint (definition.items), tossed in front of the player if full.
+	-- Filled buckets are not returned: the player kept the empty bucket, the liquid is lost
 	for itemName, quantity in pairs(blueprint.DepositedItems) do
+		local itemConfig = ItemData.GetItem(itemName)
+		if itemConfig and itemConfig.emptyBucket then
+			continue
+		end
 		if quantity > 0 and not InventoryService:AddItem(player, itemName, quantity) then
 			DroppedItemService:DropItem(player, itemName, quantity)
 		end
@@ -863,8 +889,14 @@ function BlueprintService:RemoveCompletedStructure(player, blueprintId)
 end
 
 -- Place a completed structure from inventory
-function BlueprintService:PlaceStructure(player, position, structureItemName)
-	print("[BlueprintService] PlaceStructure called:", player.Name, structureItemName)
+-- rotation: 0/90/180/270 around the anchor (nil = 0)
+function BlueprintService:PlaceStructure(player, position, structureItemName, rotation)
+	print("[BlueprintService] PlaceStructure called:", player.Name, structureItemName, rotation)
+
+	rotation = readRotation(rotation)
+	if not rotation then
+		return false, "Invalid rotation"
+	end
 
 	-- Get item config
 	local itemConfig = ItemData.GetItem(structureItemName)
@@ -898,15 +930,15 @@ function BlueprintService:PlaceStructure(player, position, structureItemName)
 	local anchorRelative = snappedPosition - areaOrigin
 
 	-- Validate placement
-	if not areAllBlocksWithinBounds(anchorRelative, definition) then
+	if not areAllBlocksWithinBounds(anchorRelative, definition, rotation) then
 		return false, "Outside building area"
 	end
 
-	if hasCollision(player, anchorRelative, definition) then
+	if hasCollision(player, anchorRelative, definition, rotation) then
 		return false, "Overlapping with existing structure"
 	end
 
-	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition, rotation)
 	if upgradeError then
 		return false, upgradeError
 	end
@@ -954,7 +986,7 @@ function BlueprintService:PlaceStructure(player, position, structureItemName)
 			y = anchorRelative.Y,
 			z = anchorRelative.Z,
 		},
-		rotation = 0,
+		rotation = rotation,
 		ownerId = player.UserId,
 		completedAt = os.time(), -- Already completed
 		filledBlocks = {}, -- No individual blocks
@@ -1050,7 +1082,7 @@ function BlueprintService:AutoFillBlueprintSlot(player, blueprintId, itemName)
 	end
 
 	local areaOrigin = getBuildingAreaOrigin(player)
-	local worldPosition = areaOrigin + blueprint.RelativePosition + nextOffset
+	local worldPosition = areaOrigin + blueprint.RelativePosition + blueprint:RotateOffset(nextOffset)
 
 	local success, errorMsg = BuildingService:PlaceBlock(player, worldPosition, itemName)
 	return success, errorMsg
@@ -1098,8 +1130,8 @@ function BlueprintService.Client:GetBlueprintItem(player, blueprintType)
 	return self.Server:GiveBlueprint(player, blueprintType)
 end
 
-function BlueprintService.Client:PlaceBlueprint(player, position, blueprintType)
-	return self.Server:PlaceBlueprint(player, position, blueprintType)
+function BlueprintService.Client:PlaceBlueprint(player, position, blueprintType, rotation)
+	return self.Server:PlaceBlueprint(player, position, blueprintType, rotation)
 end
 
 function BlueprintService.Client:RemoveBlueprint(player, blueprintId)
@@ -1114,8 +1146,8 @@ function BlueprintService.Client:RemoveCompletedStructure(player, blueprintId)
 	return self.Server:RemoveCompletedStructure(player, blueprintId)
 end
 
-function BlueprintService.Client:PlaceStructure(player, position, structureItemName)
-	return self.Server:PlaceStructure(player, position, structureItemName)
+function BlueprintService.Client:PlaceStructure(player, position, structureItemName, rotation)
+	return self.Server:PlaceStructure(player, position, structureItemName, rotation)
 end
 
 function BlueprintService.Client:AutoFillBlueprintSlot(player, blueprintId, itemName)
@@ -1148,10 +1180,15 @@ function BlueprintService.Client:GetBlueprintAtPosition(player, worldPosition)
 	}
 end
 
-function BlueprintService.Client:ValidateBlueprintPlacement(player, position, blueprintType)
+function BlueprintService.Client:ValidateBlueprintPlacement(player, position, blueprintType, rotation)
 	local definition = BlueprintDefinitions.GetDefinition(blueprintType)
 	if not definition then
 		return false, "Unknown blueprint type"
+	end
+
+	rotation = readRotation(rotation)
+	if not rotation then
+		return false, "Invalid rotation"
 	end
 
 	local areaOrigin = getBuildingAreaOrigin(player)
@@ -1160,15 +1197,15 @@ function BlueprintService.Client:ValidateBlueprintPlacement(player, position, bl
 	local snappedPosition = snapToGridForBlockSize(worldPosition, anchorBlockSize)
 	local anchorRelative = snappedPosition - areaOrigin
 
-	if not areAllBlocksWithinBounds(anchorRelative, definition) then
+	if not areAllBlocksWithinBounds(anchorRelative, definition, rotation) then
 		return false, "Outside building area"
 	end
 
-	if hasCollision(player, anchorRelative, definition) then
+	if hasCollision(player, anchorRelative, definition, rotation) then
 		return false, "Overlapping with existing structure"
 	end
 
-	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition)
+	local upgradeError = getUpgradePlacementError(player, anchorRelative, definition, rotation)
 	if upgradeError then
 		return false, upgradeError
 	end

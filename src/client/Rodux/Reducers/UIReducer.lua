@@ -5,6 +5,7 @@ local defaultState = {
 	CurrentFrame = "HUD", -- Current visible frame
 	IsFirstPerson = false, -- Camera is in first person (set by CameraController)
 	PrimaryAction = nil, -- Left click action for the held item and aimed target (set by ControlHintsController)
+	IsPlacingBlueprint = false, -- A blueprint/structure preview can be rotated (set by BlueprintPlacementController)
 }
 
 local UIReducer = Rodux.createReducer(defaultState, {
@@ -13,6 +14,7 @@ local UIReducer = Rodux.createReducer(defaultState, {
 			CurrentFrame = action.frameName,
 			IsFirstPerson = state.IsFirstPerson,
 			PrimaryAction = state.PrimaryAction,
+			IsPlacingBlueprint = state.IsPlacingBlueprint,
 		}
 	end,
 
@@ -21,6 +23,7 @@ local UIReducer = Rodux.createReducer(defaultState, {
 			CurrentFrame = state.CurrentFrame,
 			IsFirstPerson = action.isFirstPerson,
 			PrimaryAction = state.PrimaryAction,
+			IsPlacingBlueprint = state.IsPlacingBlueprint,
 		}
 	end,
 
@@ -29,6 +32,16 @@ local UIReducer = Rodux.createReducer(defaultState, {
 			CurrentFrame = state.CurrentFrame,
 			IsFirstPerson = state.IsFirstPerson,
 			PrimaryAction = action.primaryAction,
+			IsPlacingBlueprint = state.IsPlacingBlueprint,
+		}
+	end,
+
+	setPlacingBlueprint = function(state, action)
+		return {
+			CurrentFrame = state.CurrentFrame,
+			IsFirstPerson = state.IsFirstPerson,
+			PrimaryAction = state.PrimaryAction,
+			IsPlacingBlueprint = action.isPlacingBlueprint,
 		}
 	end,
 })

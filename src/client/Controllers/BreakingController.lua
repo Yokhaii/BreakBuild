@@ -53,6 +53,7 @@ local BreakingService
 local GlobalBreakingAreaService
 local InventoryController
 local DistanceFadeController
+local BucketController
 local breakableData: {[string]: BreakableData} = {} -- Track breakable positions
 local isMouseDown = false
 local currentBreakingId: string? = nil
@@ -500,6 +501,11 @@ local function updatePreviewHighlight(breakableId: string?, model: Instance?)
 end
 
 local function updatePreview()
+	-- An empty bucket aiming at a liquid scoops it (BucketController), the block behind isn't broken
+	if BucketController:GetTarget() then
+		updatePreviewHighlight(nil, nil)
+		return
+	end
 	local breakableId, model = detectBreakableUnderCursor()
 	updatePreviewHighlight(breakableId, model)
 end
@@ -759,6 +765,9 @@ local function onInputBegan(input: InputObject, gameProcessed: boolean)
 		-- Mobile: tap to start/switch/stop breaking
 		local screenX = input.Position.X
 		local screenY = input.Position.Y
+		if BucketController:HasTargetAt(screenX, screenY) then
+			return
+		end
 		local breakableId, model = detectBreakableUnderCursor(screenX, screenY)
 
 		if breakableId then
@@ -850,6 +859,7 @@ function BreakingController:KnitStart()
 	InventoryController = Knit.GetController("InventoryController")
 	DistanceFadeController = Knit.GetController("DistanceFadeController")
 	TextNotificationController = Knit.GetController("TextNotificationController")
+	BucketController = Knit.GetController("BucketController")
 
 	-- Platform detection: mobile = touch without a physical mouse
 	isMobile = UserInputService.TouchEnabled

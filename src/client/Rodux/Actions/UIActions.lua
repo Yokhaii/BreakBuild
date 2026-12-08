@@ -24,4 +24,11 @@ UIActions.setPrimaryAction = Rodux.makeActionCreator("setPrimaryAction", functio
 	}
 end)
 
+-- Set whether a blueprint/structure preview is being placed (R hint, touch RotateButton)
+UIActions.setPlacingBlueprint = Rodux.makeActionCreator("setPlacingBlueprint", function(isPlacingBlueprint)
+	return {
+		isPlacingBlueprint = isPlacingBlueprint,
+	}
+end)
+
 return UIActions

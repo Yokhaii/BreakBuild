@@ -309,6 +309,47 @@ local Tools = {
 		toolTier = "Steel",
 		maxDurability = 500,
 	},
+
+	-- Buckets (see BucketService): an empty bucket scoops a liquid block (bucketFills),
+	-- a filled one pours its liquidBlock in the BuildingArea and turns back into emptyBucket
+	IronBucket = {
+		name = "IronBucket",
+		displayName = "Iron Bucket",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "Scoops up water or lava",
+		modelPath = "Assets.Items.IronBucket",
+		bucketFills = {
+			Water = "WaterBucket",
+			Lava = "LavaBucket",
+		},
+	},
+	WaterBucket = {
+		name = "WaterBucket",
+		displayName = "Water Bucket",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A bucket of water. Pour it in your building area",
+		modelPath = "Assets.Items.WaterBucket",
+		liquidBlock = "Water",
+		emptyBucket = "IronBucket",
+	},
+	LavaBucket = {
+		name = "LavaBucket",
+		displayName = "Lava Bucket",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A bucket of lava. Pour it in your building area",
+		modelPath = "Assets.Items.LavaBucket",
+		liquidBlock = "Lava",
+		emptyBucket = "IronBucket",
+	},
 }
 
 return Tools

@@ -20,4 +20,8 @@ return {
 	StoneSword = "106787296942261",
 	IronSword = "73083008929828",
 	SteelSword = "74064692350983",
+	-- Buckets
+	IronBucket = "129196791705906",
+	WaterBucket = "78550155029728",
+	LavaBucket = "115475548534431",
 }
