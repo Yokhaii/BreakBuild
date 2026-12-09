@@ -20,6 +20,7 @@ export type BlueprintData = {
 	completedAt: number,
 	filledBlocks: { [string]: { blockType: string, blockId: string } },
 	depositedItems: { [string]: number }?,
+	canvas: number?,
 }
 
 function BaseBlueprint.new(data: BlueprintData)
@@ -33,6 +34,7 @@ function BaseBlueprint.new(data: BlueprintData)
 	self.CompletedAt = data.completedAt or 0
 	self.FilledBlocks = data.filledBlocks or {}
 	self.DepositedItems = data.depositedItems or {} -- [itemName] = quantity put in (definition.items)
+	self.Canvas = data.canvas or 1 -- canvas of the zone it is on (CanvasService)
 
 	-- Get definition
 	self.Definition = BlueprintDefinitions.GetDefinition(data.blueprintType)
@@ -431,6 +433,7 @@ function BaseBlueprint:Serialize(): BlueprintData
 		completedAt = self.CompletedAt,
 		filledBlocks = self.FilledBlocks,
 		depositedItems = self.DepositedItems,
+		canvas = self.Canvas,
 	}
 end
 

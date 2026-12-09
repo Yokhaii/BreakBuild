@@ -282,6 +282,14 @@ function ServerBaseBlueprint:DestroyModel()
 	self.OnWrongBlock:Destroy()
 end
 
+-- Moves the model to the zone while its canvas is shown, to the canvas's hidden folder otherwise
+-- (CanvasService)
+function ServerBaseBlueprint:SetParent(parent: Instance)
+	if self.Model then
+		self.Model.Parent = parent
+	end
+end
+
 -- Update visual state of all block positions (progressive reveal)
 function ServerBaseBlueprint:UpdateBlockVisuals()
 	if not self.Model or not self.Definition then

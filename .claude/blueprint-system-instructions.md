@@ -697,8 +697,8 @@ TANNING RACK MODEL (3DModel/tanningrack_blueprint.blend, asset TanningRack_Bluep
     blueprint, refused when the player already holds that blueprint item or already
     has maxQuantity placed ("You already have a Workbench"). The client shows the reason.
     There is no open client AddItem remote (only the dev-only AddItemAdmin).
-  - maxQuantity counts placed ghosts + completed structures and is checked by
-    PlaceBlueprint AND PlaceStructure (placing a structure item).
+  - maxQuantity counts placed ghosts + completed structures on EVERY canvas (building doc
+    section 14) and is checked by PlaceBlueprint AND PlaceStructure (placing a structure item).
 
 ================================================================================
 22. ROTATION

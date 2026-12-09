@@ -61,6 +61,20 @@ function BirdNest:DestroyModel()
 	ServerBaseBlueprint.DestroyModel(self)
 end
 
+-- The bird follows its nest between the zone and the hidden canvas folders
+function BirdNest:SetParent(parent: Instance)
+	ServerBaseBlueprint.SetParent(self, parent)
+
+	local bird = self.Bird
+	if bird then
+		bird.Parent = parent
+		-- Away on a trip, it has no parent: FlyBack brings it back under bird.Parent
+		if bird.Model.Parent then
+			bird.Model.Parent = parent
+		end
+	end
+end
+
 --|| Bird ||--
 
 -- The bird is a sibling of the nest model so it does not change the nest's bounding box

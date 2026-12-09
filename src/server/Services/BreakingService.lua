@@ -293,6 +293,11 @@ function BreakingService:StartBreaking(player: Player, breakableId: string): boo
 		isGlobal = true
 	end
 
+	-- Structures on a hidden canvas wait outside the Workspace (CanvasService)
+	if breakable.part and not breakable.part:IsDescendantOf(workspace) then
+		return false
+	end
+
 	-- Get tool config (returns bare hand config if no tool equipped)
 	local toolConfig = getEquippedToolConfig(player)
 

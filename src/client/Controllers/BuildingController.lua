@@ -23,6 +23,7 @@ local mouse = player:GetMouse()
 
 -- Data
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local CanvasConfig = require(ReplicatedStorage.Shared.Config.CanvasConfig)
 
 -- Controllers (resolved at KnitStart)
 local DistanceFadeController
@@ -72,7 +73,7 @@ local hoveredBlueprint = nil -- Currently hovered uncompleted blueprint
 local blueprintPreviewHighlight = nil
 local blueprintPreviewBillboard = nil
 local hoveredPreviewBlueprint = nil
-local hoveredPreviewType = nil -- "blueprint", "structure", or "blueprints_table"
+local hoveredPreviewType = nil -- "blueprint", "structure", "blueprints_table" or "canvas_stand"
 
 -- BuildingArea tracking state
 local playerInBuildingArea = false
@@ -229,7 +230,7 @@ local function stopDistanceFade()
 end
 
 -- Detect block, structure, or uncompleted blueprint under cursor for removal
--- Returns: model, targetType ("block", "structure", "blueprint", "blueprints_table", or nil)
+-- Returns: model, targetType ("block", "structure", "blueprint", "blueprints_table", "canvas_stand", or nil)
 local function detectRemovableUnderCursor(screenX: number?, screenY: number?): (Model?, string?)
 	local camera = Workspace.CurrentCamera
 	local mouseRay = camera:ScreenPointToRay(screenX or mouse.X, screenY or mouse.Y)
@@ -269,6 +270,12 @@ local function detectRemovableUnderCursor(screenX: number?, screenY: number?): (
 		local blueprintsTable = platform:FindFirstChild("Blueprints")
 		if blueprintsTable and hitInstance:IsDescendantOf(blueprintsTable) then
 			return blueprintsTable, "blueprints_table"
+		end
+
+		-- The canvas stand next to it (its buttons are ClickDetectors, CanvasService)
+		local canvasStand = platform:FindFirstChild(CanvasConfig.StandName)
+		if canvasStand and hitInstance:IsDescendantOf(canvasStand) then
+			return canvasStand, "canvas_stand"
 		end
 	end
 
@@ -346,6 +353,8 @@ local function getTargetDisplayName(target: Model?, targetType: string?): string
 		return "Blueprint"
 	elseif targetType == "blueprints_table" then
 		return "Blueprints"
+	elseif targetType == "canvas_stand" then
+		return CanvasConfig.StandDisplayName
 	end
 
 	return "Unknown"
@@ -583,7 +592,7 @@ local function updateBlueprintPreviewMode()
 		end
 	end
 
-	if targetType ~= "structure" and targetType ~= "blueprints_table" then
+	if targetType ~= "structure" and targetType ~= "blueprints_table" and targetType ~= "canvas_stand" then
 		if not (targetType == "blueprint" and (buildingMode or canDepositInto(target))) then
 			target = nil
 			targetType = nil
@@ -1200,6 +1209,11 @@ local function onMouseClick()
 		return
 	end
 
+	-- The canvas stand's buttons handle their own clicks (ClickDetectors)
+	if hoveredPreviewBlueprint and hoveredPreviewType == "canvas_stand" then
+		return
+	end
+
 	-- Handle click on a ghost blueprint while holding an item it needs (a filled bucket is in
 	-- building mode, but the ghost takes the bucket instead of the liquid being poured)
 	if hoveredPreviewBlueprint and hoveredPreviewType == "blueprint"
@@ -1230,8 +1244,8 @@ local function onMouseClick()
 		return
 	end
 
-	-- Don't place block when hovering over completed structure or blueprints table
-	if hoveredPreviewBlueprint and (hoveredPreviewType == "structure" or hoveredPreviewType == "blueprints_table") then
+	-- Don't place block when hovering over completed structure, blueprints table or canvas stand
+	if hoveredPreviewBlueprint and (hoveredPreviewType == "structure" or hoveredPreviewType == "blueprints_table" or hoveredPreviewType == "canvas_stand") then
 		return
 	end
 
@@ -1303,6 +1317,9 @@ local function onInputBegan(input, gameProcessed)
 				if BlueprintController then
 					BlueprintController:OpenBlueprintMenu()
 				end
+				return
+			elseif targetType == "canvas_stand" then
+				-- Its buttons handle the tap (ClickDetectors)
 				return
 			elseif targetType == "blueprint" then
 				if canDepositInto(target) then
@@ -1560,13 +1577,13 @@ function BuildingController:KnitStart()
 			clearBlueprintPreviewHighlight()
 		else
 			-- Show blueprint preview when inside BuildingArea, but always check
-			-- the static Blueprints table (it lives outside the BuildingArea).
+			-- the static Blueprints table and canvas stand (they live outside the BuildingArea).
 			if playerInBuildingArea then
 				updateBlueprintPreviewMode()
 			else
-				-- Outside building area: still detect the Blueprints table
+				-- Outside building area: still detect the Blueprints table and canvas stand
 				local target, targetType = detectRemovableUnderCursor()
-				if targetType ~= "blueprints_table" then
+				if targetType ~= "blueprints_table" and targetType ~= "canvas_stand" then
 					target = nil
 					targetType = nil
 				end
@@ -1596,7 +1613,7 @@ function BuildingController:KnitStart()
 							local textLabel = Instance.new("TextLabel")
 							textLabel.Size = UDim2.new(1, 0, 1, 0)
 							textLabel.BackgroundTransparency = 1
-							textLabel.Text = "Blueprints"
+							textLabel.Text = getTargetDisplayName(target, targetType)
 							textLabel.TextColor3 = Color3.new(1, 1, 1)
 							textLabel.TextStrokeTransparency = 0.5
 							textLabel.Font = Enum.Font.GothamBold
@@ -1610,7 +1627,8 @@ function BuildingController:KnitStart()
 			end
 
 			if buildingMode then
-				if hoveredPreviewBlueprint and (hoveredPreviewType == "structure" or hoveredPreviewType == "blueprints_table" or hoveredPreviewType == "blueprint") then
+				if hoveredPreviewBlueprint and (hoveredPreviewType == "structure" or hoveredPreviewType == "blueprints_table"
+					or hoveredPreviewType == "canvas_stand" or hoveredPreviewType == "blueprint") then
 					if previewModel and previewModel.Parent then
 						previewModel.Parent = nil
 					end

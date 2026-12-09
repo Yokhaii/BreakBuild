@@ -23,6 +23,7 @@ local BuildingService
 local BreakingService
 local ZoneService
 local DroppedItemService
+local CanvasService
 
 local BlueprintService = Knit.CreateService({
 	Name = "BlueprintService",
@@ -37,7 +38,8 @@ local BlueprintService = Knit.CreateService({
 		StationUpgraded = Knit.CreateSignal(), -- (stationDisplayName, tier) - an upgrade now applies to a station
 	},
 
-	-- Server-side signal fired after a blueprint is placed, filled, completed or removed: (player, blueprintId)
+	-- Server-side signal fired after a blueprint is placed, filled, completed or removed, or shown
+	-- again by a canvas switch: (player, blueprintId)
 	BlueprintChanged = Signal.new(),
 })
 
@@ -206,8 +208,8 @@ end
 -- Handle blueprint completion - replace blocks with completed model
 -- "Workbench upgraded to Tier 2!": after an upgrade (or a station next to one) is completed or placed
 local function notifyStationTier(player, blueprint)
-	local blueprints = playerBlueprints[player]
-	if not blueprints or not blueprint.Definition then return end
+	if not blueprint.Definition then return end
+	local blueprints = BlueprintService:GetCanvasBlueprints(player, blueprint.Canvas)
 
 	local station = blueprint
 	if blueprint.Definition.upgrade then
@@ -272,12 +274,9 @@ local function getBlueprintAABB(anchorRelative, definition, rotation)
 	return BlueprintFootprint.GetAABB(definition, anchorRelative, rotation)
 end
 
--- Check if blueprint overlaps with existing blueprints for this player
+-- Check if blueprint overlaps with the player's blueprints on the canvas shown in the zone
 local function hasCollision(player, anchorRelative, definition, rotation)
-	local blueprints = playerBlueprints[player]
-	if not blueprints then return false end
-
-	for _, blueprint in pairs(blueprints) do
+	for _, blueprint in pairs(BlueprintService:GetCanvasBlueprints(player)) do
 		if not blueprint.Definition then continue end
 		if BlueprintFootprint.Overlaps(definition, anchorRelative, rotation, blueprint.Definition, blueprint.RelativePosition, blueprint.Rotation) then
 			return true
@@ -291,7 +290,7 @@ end
 local function getUpgradePlacementError(player, anchorRelative, definition, rotation)
 	if not definition.upgrade then return nil end
 
-	local target = BlueprintFootprint.FindUpgradeTarget(definition, anchorRelative, rotation, playerBlueprints[player] or {})
+	local target = BlueprintFootprint.FindUpgradeTarget(definition, anchorRelative, rotation, BlueprintService:GetCanvasBlueprints(player))
 	if not target then
 		return "Must touch your " .. definition.upgrade.stationType
 	end
@@ -325,6 +324,11 @@ local function readRotation(rotation): number?
 		return 0
 	end
 	return BlueprintRotation.IsValid(rotation) and rotation or nil
+end
+
+-- Whether the blueprint is on the canvas shown in the player's zone (the only one they can touch)
+local function isOnActiveCanvas(player, blueprint)
+	return blueprint.Canvas == CanvasService:GetActiveCanvas(player)
 end
 
 --|| Public Functions ||--
@@ -426,6 +430,7 @@ function BlueprintService:PlaceBlueprint(player, position, blueprintType, rotati
 		},
 		rotation = rotation,
 		ownerId = player.UserId,
+		canvas = CanvasService:GetActiveCanvas(player),
 		completedAt = 0,
 		filledBlocks = {},
 		depositedItems = {},
@@ -465,8 +470,7 @@ end
 
 -- Get blueprint at a specific world position
 function BlueprintService:GetBlueprintAtPosition(player, worldPosition)
-	local blueprints = playerBlueprints[player]
-	if not blueprints then return nil, nil end
+	local blueprints = self:GetCanvasBlueprints(player)
 
 	local areaOrigin = getBuildingAreaOrigin(player)
 	local relativePos = worldPosition - areaOrigin
@@ -543,7 +547,7 @@ end
 -- one click = one item
 function BlueprintService:DepositItem(player, blueprintId)
 	local blueprint = self:GetBlueprint(player, blueprintId)
-	if not blueprint then return false, "Blueprint not found" end
+	if not blueprint or not isOnActiveCanvas(player, blueprint) then return false, "Blueprint not found" end
 
 	if blueprint.CompletedAt > 0 or blueprint.IsStructureComplete then
 		return false, "Blueprint already completed"
@@ -668,7 +672,7 @@ function BlueprintService:RemoveUncompletedBlueprint(player, blueprintId)
 	if not blueprints then return false, "No blueprints found" end
 
 	local blueprint = blueprints[blueprintId]
-	if not blueprint then return false, "Blueprint not found" end
+	if not blueprint or not isOnActiveCanvas(player, blueprint) then return false, "Blueprint not found" end
 
 	-- Can't remove completed blueprints this way (use hammer breaking for structures)
 	if blueprint.CompletedAt > 0 or blueprint.IsStructureComplete then
@@ -734,13 +738,15 @@ function BlueprintService:LoadPlayerBlueprints(player)
 	if not blueprintData then return end
 
 	local areaOrigin = getBuildingAreaOrigin(player)
-	local zoneData = ZoneService:GetPlayerZone(player)
-	local parentZone = zoneData and zoneData.zone or nil
 
 	-- Initialize player blueprint table
 	playerBlueprints[player] = {}
 
 	for _, bpData in ipairs(blueprintData.PlacedBlueprints) do
+		-- Every canvas is loaded: the hidden ones wait outside the zone (CanvasService)
+		bpData.canvas = bpData.canvas or 1
+		local parentZone = CanvasService:GetCanvasParent(player, bpData.canvas)
+
 		-- Create blueprint instance
 		local blueprint = createBlueprintInstance(bpData)
 		playerBlueprints[player][bpData.id] = blueprint
@@ -788,11 +794,28 @@ function BlueprintService:LoadPlayerBlueprints(player)
 	-- without requiring the player to open the crafting UI first.
 	local CraftingService = Knit.GetService("CraftingService")
 	CraftingService:ResumePlayerCraft(player)
+
+	-- Which canvas the client shows, and the zone's canvas stand
+	CanvasService:SyncPlayer(player)
 end
 
--- Get all blueprints for a player
+-- Get all blueprints for a player (every canvas)
 function BlueprintService:GetPlayerBlueprints(player)
 	return playerBlueprints[player] or {}
+end
+
+-- The player's blueprints on one canvas (default: the one shown in their zone), by id.
+-- Placement, overlaps and station tiers only look at one canvas
+function BlueprintService:GetCanvasBlueprints(player, canvas)
+	canvas = canvas or CanvasService:GetActiveCanvas(player)
+
+	local blueprints = {}
+	for blueprintId, blueprint in pairs(playerBlueprints[player] or {}) do
+		if blueprint.Canvas == canvas then
+			blueprints[blueprintId] = blueprint
+		end
+	end
+	return blueprints
 end
 
 -- Get a specific blueprint
@@ -841,7 +864,7 @@ function BlueprintService:RemoveCompletedStructure(player, blueprintId)
 	if not blueprints then return false, "No blueprints found" end
 
 	local blueprint = blueprints[blueprintId]
-	if not blueprint then return false, "Blueprint not found" end
+	if not blueprint or not isOnActiveCanvas(player, blueprint) then return false, "Blueprint not found" end
 
 	-- Must be a completed structure
 	if blueprint.CompletedAt == 0 and not blueprint.IsStructureComplete then
@@ -988,6 +1011,7 @@ function BlueprintService:PlaceStructure(player, position, structureItemName, ro
 		},
 		rotation = rotation,
 		ownerId = player.UserId,
+		canvas = CanvasService:GetActiveCanvas(player),
 		completedAt = os.time(), -- Already completed
 		filledBlocks = {}, -- No individual blocks
 	}
@@ -1055,7 +1079,7 @@ function BlueprintService:GetStationTier(player, blueprintId)
 	local blueprints = playerBlueprints[player]
 	local station = blueprints and blueprints[blueprintId]
 	if not station then return 1 end
-	return BlueprintFootprint.GetStationTier(station, blueprints)
+	return BlueprintFootprint.GetStationTier(station, self:GetCanvasBlueprints(player, station.Canvas))
 end
 
 -- Auto-fill the next available blueprint slot with the equipped block (mobile tap-to-fill).
@@ -1065,7 +1089,7 @@ function BlueprintService:AutoFillBlueprintSlot(player, blueprintId, itemName)
 	if not blueprints then return false, "No blueprints" end
 
 	local blueprint = blueprints[blueprintId]
-	if not blueprint then return false, "Blueprint not found" end
+	if not blueprint or not isOnActiveCanvas(player, blueprint) then return false, "Blueprint not found" end
 
 	if blueprint.CompletedAt > 0 or blueprint.IsStructureComplete then
 		return false, "Blueprint already completed"
@@ -1135,6 +1159,10 @@ function BlueprintService.Client:PlaceBlueprint(player, position, blueprintType,
 end
 
 function BlueprintService.Client:RemoveBlueprint(player, blueprintId)
+	local blueprint = self.Server:GetBlueprint(player, blueprintId)
+	if not blueprint or not isOnActiveCanvas(player, blueprint) then
+		return false
+	end
 	return self.Server:RemoveBlueprint(player, blueprintId)
 end
 
@@ -1237,6 +1265,7 @@ function BlueprintService:KnitStart()
 	BreakingService = Knit.GetService("BreakingService")
 	ZoneService = Knit.GetService("ZoneService")
 	DroppedItemService = Knit.GetService("DroppedItemService")
+	CanvasService = Knit.GetService("CanvasService")
 
 	-- Load blueprints when players join
 	local function onPlayerAdded(player)

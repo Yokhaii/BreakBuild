@@ -47,6 +47,7 @@ local HIGHLIGHT_INVALID_COLOR = Color3.fromRGB(255, 80, 80) -- Red for invalid
 local HIGHLIGHT_UPGRADE_COLOR = Color3.fromRGB(90, 230, 110) -- Green: upgrade blueprint touching its station
 local DEFAULT_BLOCK_SIZE = Vector3.new(4, 4, 4) -- Default anchor block size
 local ROTATE_KEY = Enum.KeyCode.R
+local CanvasConfig = require(ReplicatedStorage.Shared.Config.CanvasConfig)
 
 -- Services (to be initialized)
 local BlueprintService
@@ -75,8 +76,10 @@ local currentStructureItemName = nil -- Item name when placing a structure
 local buildingZone = nil
 local buildingArea = nil
 
--- Active blueprints on client
+-- Active blueprints on client: only the ones on the canvas shown in the zone (CanvasService)
 local activeBlueprints = {} -- { [blueprintId]: ClientBaseBlueprint }
+local activeCanvas = 1 -- canvas shown in the zone, set by CanvasService.CanvasChanged
+local showAllBlocks = true -- ghosts show their whole structure (false while a block is equipped)
 
 -- Mobile state
 local isMobile = false
@@ -615,6 +618,7 @@ end
 
 -- Update all active blueprints show/hide full structure
 local function setAllBlueprintsShowAll(showAll)
+	showAllBlocks = showAll
 	for _, blueprint in pairs(activeBlueprints) do
 		blueprint.ShowAllBlocks = showAll
 		blueprint:UpdateVisuals()
@@ -852,8 +856,14 @@ local function onBlueprintPlaced(blueprintData)
 		return
 	end
 
+	-- Blueprints of hidden canvases have no model in the zone (the Rodux store still lists them)
+	if (blueprintData.canvas or 1) ~= activeCanvas then
+		return
+	end
+
 	-- Create client-side blueprint instance (uses specific class if available)
 	local blueprint = createClientBlueprintInstance(blueprintData)
+	blueprint.ShowAllBlocks = showAllBlocks
 	activeBlueprints[blueprintData.id] = blueprint
 
 	-- Find and store reference to the model
@@ -870,6 +880,38 @@ local function onBlueprintPlaced(blueprintData)
 				break
 			end
 		end
+	end
+
+	-- A station shown again by a canvas switch: its craft kept running, its last state is in the store
+	local craftState = Store:getState().CraftingReducer.StationStates[blueprintData.id]
+	if craftState and activeBlueprints[blueprintData.id] == blueprint then
+		blueprint:SetCraftState(craftState)
+	end
+end
+
+-- The canvas shown in the zone changed (switch, or the player's build loaded): keep only its
+-- blueprints. blueprints = its blueprints (BaseBlueprint:Serialize), the current truth
+local function onCanvasChanged(canvas, blueprints, isSwitch)
+	activeCanvas = canvas
+
+	local shown = {}
+	for _, blueprintData in ipairs(blueprints) do
+		shown[blueprintData.id] = true
+	end
+	for blueprintId, blueprint in pairs(activeBlueprints) do
+		if not shown[blueprintId] then
+			blueprint:Destroy()
+			activeBlueprints[blueprintId] = nil
+		end
+	end
+
+	-- onBlueprintPlaced yields while it looks for the model: one thread each
+	for _, blueprintData in ipairs(blueprints) do
+		task.spawn(onBlueprintPlaced, blueprintData)
+	end
+
+	if isSwitch then
+		TextNotificationController:Show(string.format(CanvasConfig.SwitchedText, canvas), CanvasConfig.SwitchedColor)
 	end
 end
 
@@ -1043,6 +1085,13 @@ function BlueprintPlacementController:KnitStart()
 	BlueprintService.BlueprintItemDeposited:Connect(onBlueprintItemDeposited)
 	BlueprintService.BlueprintCompleted:Connect(onBlueprintCompleted)
 	BlueprintService.StructurePlaced:Connect(onBlueprintPlaced) -- Structure uses same handler
+
+	-- Canvases (CanvasService): only the shown one has blueprints here
+	local CanvasService = Knit.GetService("CanvasService")
+	CanvasService.CanvasChanged:Connect(onCanvasChanged)
+	CanvasService.SwitchRefused:Connect(function(reason)
+		TextNotificationController:Show(reason, CanvasConfig.ErrorColor)
+	end)
 	BlueprintService.StationUpgraded:Connect(function(stationName, tier)
 		TextNotificationController:Show(string.format("%s upgraded to Tier %d!", stationName, tier), HIGHLIGHT_UPGRADE_COLOR)
 	end)

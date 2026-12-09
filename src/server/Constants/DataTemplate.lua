@@ -32,6 +32,7 @@ return {
 			--   relativePosition: {x: number, y: number, z: number}, -- Relative to BuildingArea origin
 			--   size: {x: number, y: number, z: number},
 			--   buildingAreaId: string -- Player's BuildingArea identifier (UserId)
+			--   canvas: number -- Canvas of the zone it is on (CanvasService, nil = 1)
 			-- }
 		},
 
@@ -40,6 +41,14 @@ return {
 
 		-- BuildingArea identifier for this player (defaults to UserId)
 		BuildingAreaId = nil,
+	},
+
+	-- Canvases: the building layouts of the zone (see CanvasService)
+	Canvas = {
+		-- Canvas shown in the zone (the others keep running, hidden)
+		Active = 1,
+		-- Canvases owned (progression / Robux); CanvasConfig.StartingCanvases is the minimum
+		Unlocked = 1,
 	},
 
 	-- Crafting System
@@ -69,6 +78,7 @@ return {
 			--   relativePosition: {x: number, y: number, z: number}, -- Relative to BuildingArea origin
 			--   rotation: number (0, 90, 180, 270 degrees),
 			--   ownerId: number (player UserId),
+			--   canvas: number (canvas of the zone it is on, CanvasService, nil = 1),
 			--   completedAt: number (os.time() when completed, or 0 if not completed),
 			--   filledBlocks: {
 			--     -- Keyed by offset string "x,y,z"

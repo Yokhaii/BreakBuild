@@ -240,6 +240,7 @@ COMPLETED STRUCTURE REMOVAL:
 
 Player data structure (DataService):
   PlayerData = {
+    Canvas = { Active, Unlocked },   -- section 14
     Building = {
       PlacedBlocks = {...},
       NextBlockId = 1,
@@ -380,6 +381,69 @@ MODELS: 3DModel/bucket.blend (IronBucket, WaterBucket, LavaBucket), colors in
   exports/bucket_colors.json. Held like a sword: Tool > Model > invisible Handle on the
   leather grip, the bucket hangs below the hand (ToolHold pose: Handle Y up, -Z forward),
   its handle bar along the Handle's X axis (left-right across the fist).
+
+================================================================================
+14. CANVASES (several layouts per zone)
+================================================================================
+
+A player's BuildingZone has several CANVASES: separate layouts of the same BuildingArea.
+One is shown at a time; the others KEEP RUNNING (crafts, passives, crops), hidden.
+
+FILES:
+  src/server/Services/CanvasService.lua   switch, hidden folders, the canvas stand
+  src/shared/Config/CanvasConfig.lua      counts, stand placement, button looks, texts
+  Workspace.BuildingZone_N.Platform.CanvasStand   the stands, saved in the place (NOT Rojo)
+  ReplicatedStorage.Assets.CanvasStand    template, cloned on a Platform missing its stand
+
+COUNTS: MaxCanvases = 3 (2 free from progression + 1 bought with Robux).
+  Owned = max(PlayerData.Canvas.Unlocked, CanvasConfig.StartingCanvases).
+  StartingCanvases is TEMPORARILY 3 to test the feature (set it back to 1 once the
+  progression / Robux purchase raise PlayerData.Canvas.Unlocked).
+
+DATA:
+  PlayerData.Canvas = { Active, Unlocked }
+  PlacedBlocks[i].canvas / PlacedBlueprints[i].canvas (nil = 1, older saves)
+  Blueprint limits (maxQuantity) count EVERY canvas: 4 Drillers means 4 in total.
+
+HOW HIDDEN CANVASES KEEP RUNNING:
+  Every canvas is loaded on join (LoadPlacedBlocks / LoadPlayerBlueprints): its server
+  blueprint objects exist, so CraftingService / PassiveBlueprintService / CropFieldService
+  (which need BlueprintService:GetBlueprint) never see a station as gone.
+  Only the models move: the active canvas is in the zone, a hidden one waits in
+  ServerStorage.HiddenCanvases.<UserId>_<canvas> (CanvasService:GetCanvasParent).
+  SwitchCanvas moves the block models (BlockId + PlayerId) and calls blueprint:SetParent
+  (BirdNest also moves its bird, and FlyBack follows bird.Parent).
+
+ONE CANVAS AT A TIME:
+  Placement only looks at the active canvas: BuildingService getActiveCanvasBlocks
+  (collision, support, adjacency), BlueprintService:GetCanvasBlueprints(player, canvas?)
+  (overlap, GetBlueprintAtPosition, upgrade targets, station tiers: a Tanning Rack only
+  upgrades a Workbench on its own canvas). Hammer removal, deposits, auto-fill and
+  liquids refuse anything not on the active canvas; BreakingService refuses a part that
+  is not in the Workspace.
+
+THE STAND: saved in the place on every zone's Platform (Platform.CanvasStand), so it is
+  always visible. It sits at Platform.Grass.CFrame * StandOffset, on the edge of its grass
+  pad Platform.CanvasStandGrass (4 x 8 extension of Platform.Grass, at Grass.CFrame *
+  (12, 0, 2)): right of the Blueprint table seen from the BuildingArea, its buttons facing
+  the table. Moved in one zone: copy its position relative to Platform.Grass to the others. A Platform without a stand gets a
+  clone of the template (not the grass).
+  A new stand model: replace the template AND the 8 saved copies. Model: pivot = bottom centre, Button1..ButtonN parts pressed along their
+  -UpVector. ClickDetectors are added by the server; only the zone owner can switch.
+  Active button = pressed down + green neon, Unlocked = up, Locked = dark grey (click:
+  "Canvas 3 is locked"). Everyone sees the stand (server-side tweens).
+  Hover (BuildingController, like the Blueprint table): detectRemovableUnderCursor returns
+  "canvas_stand" -> black outline + "Canvas Stand" label (CanvasConfig.StandDisplayName) on
+  the stand's BillboardAttach (an Attachment in Board, above the board). Clicks on it are left
+  to the ClickDetectors (no block placed, nothing removed).
+
+CLIENT (BlueprintPlacementController):
+  CanvasService.CanvasChanged(canvas, blueprints, isSwitch), fired when the build is loaded
+  (CanvasService:SyncPlayer) and on every switch. activeBlueprints only holds the shown
+  canvas: blueprints of other canvases are skipped (the Rodux store still lists all of
+  them). A shown station gets its craft state back from CraftingReducer.StationStates;
+  passive / crop states are sent again (BlueprintChanged fired for each shown blueprint).
+  Switch -> "Canvas 2" notification; SwitchRefused(reason) -> red notification.
 
 ================================================================================
 END OF DOCUMENT

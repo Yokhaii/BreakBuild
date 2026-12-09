@@ -14,6 +14,7 @@ local DataService
 local InventoryService
 local BlueprintService
 local ZoneService
+local CanvasService
 
 local BuildingService = Knit.CreateService({
 	Name = "BuildingService",
@@ -113,6 +114,26 @@ local function getBuildingData(player: Player)
 	return playerData.Building
 end
 
+-- Canvas of a placed block (saves from before canvases are on canvas 1)
+local function getBlockCanvas(block): number
+	return block.canvas or 1
+end
+
+-- The player's placed blocks on the canvas shown in their zone: placement only checks these
+local function getActiveCanvasBlocks(player: Player)
+	local buildingData = getBuildingData(player)
+	if not buildingData then return {} end
+
+	local activeCanvas = CanvasService:GetActiveCanvas(player)
+	local blocks = {}
+	for _, block in ipairs(buildingData.PlacedBlocks) do
+		if getBlockCanvas(block) == activeCanvas then
+			table.insert(blocks, block)
+		end
+	end
+	return blocks
+end
+
 -- Generate unique block ID
 local function generateBlockId(player: Player): string
 	local playerData = DataService:GetData(player)
@@ -159,9 +180,6 @@ end
 
 -- Check if position overlaps with existing blocks
 local function hasCollision(player: Player, position: Vector3, blockSize: Vector3): boolean
-	local buildingData = getBuildingData(player)
-	if not buildingData then return false end
-
 	-- Get BuildingArea to convert relative → world position
 	local _, area, _ = getPlayerBuildingZone(player)
 	if not area then
@@ -175,7 +193,7 @@ local function hasCollision(player: Player, position: Vector3, blockSize: Vector
 
 	local halfSize = blockSize / 2
 
-	for _, block in ipairs(buildingData.PlacedBlocks) do
+	for _, block in ipairs(getActiveCanvasBlocks(player)) do
 		-- Handle both old (position) and new (relativePosition) data formats
 		local existingPos
 		if block.relativePosition then
@@ -223,9 +241,6 @@ end
 
 -- Get blocks at a specific grid position (checking for support)
 local function getBlocksAt(player: Player, gridX: number, gridY: number, gridZ: number): {BlockData}
-	local buildingData = getBuildingData(player)
-	if not buildingData then return {} end
-
 	-- Get BuildingArea to convert relative → world position
 	local _, area, _ = getPlayerBuildingZone(player)
 	if not area then
@@ -239,7 +254,7 @@ local function getBlocksAt(player: Player, gridX: number, gridY: number, gridZ: 
 
 	local blocks = {}
 
-	for _, block in ipairs(buildingData.PlacedBlocks) do
+	for _, block in ipairs(getActiveCanvasBlocks(player)) do
 		-- Handle both old (position) and new (relativePosition) data formats
 		local blockWorldPos
 		if block.relativePosition then
@@ -330,9 +345,6 @@ end
 -- Check if a block has at least one adjacent neighbor (including above/below)
 -- Uses AABB edge touching detection to work with mixed block sizes
 local function hasAdjacentBlock(player: Player, position: Vector3, blockSize: Vector3): boolean
-	local buildingData = getBuildingData(player)
-	if not buildingData then return false end
-
 	-- Get BuildingArea to convert relative → world position
 	local _, area, _ = getPlayerBuildingZone(player)
 	if not area then return false end
@@ -347,7 +359,7 @@ local function hasAdjacentBlock(player: Player, position: Vector3, blockSize: Ve
 	-- Small tolerance for edge touching detection
 	local TOUCH_TOLERANCE = 0.1
 
-	for _, block in ipairs(buildingData.PlacedBlocks) do
+	for _, block in ipairs(getActiveCanvasBlocks(player)) do
 		local existingPos
 		if block.relativePosition then
 			local relativePos = Vector3.new(
@@ -558,7 +570,7 @@ function BuildingService:CanPlaceBlock(player: Player, position: Vector3, itemNa
 			local areaOrigin = Vector3.new(areaPosition.X, areaPosition.Y - 32, areaPosition.Z)
 			local halfSize = blockSize / 2
 
-			local playerBlueprints = BlueprintService:GetPlayerBlueprints(player)
+			local playerBlueprints = BlueprintService:GetCanvasBlueprints(player)
 			for _, blueprint in pairs(playerBlueprints) do
 				if blueprint.Definition and blueprint.Definition.blocks then
 					local matchesAnySlot = false
@@ -710,6 +722,7 @@ function BuildingService:PlaceBlock(player: Player, position: Vector3, itemName:
 		relativePosition = {x = relativePos.X, y = relativePos.Y, z = relativePos.Z},
 		size = {x = blockSize.X, y = blockSize.Y, z = blockSize.Z},
 		buildingAreaId = buildingData.BuildingAreaId,
+		canvas = CanvasService:GetActiveCanvas(player),
 	}
 
 	print("[BuildingService] Saving block - World pos:", snappedPos, "Relative pos:", relativePos)
@@ -816,6 +829,11 @@ function BuildingService:RemoveBlock(player: Player, blockId: string): (boolean,
 
 	print("[BuildingService] Block found in data:", blockData.itemName)
 
+	-- Only blocks of the canvas shown in the zone
+	if getBlockCanvas(blockData) ~= CanvasService:GetActiveCanvas(player) then
+		return false, nil
+	end
+
 	-- Liquids only go back into a bucket (TakeLiquid)
 	local blockConfig = ItemData.GetItem(blockData.itemName)
 	if blockConfig and blockConfig.isLiquid then
@@ -876,7 +894,9 @@ function BuildingService:GetPlacedLiquid(player: Player, blockId: string): (stri
 	for _, block in ipairs(buildingData.PlacedBlocks) do
 		if block.id == blockId then
 			local blockConfig = ItemData.GetItem(block.itemName)
-			if not blockConfig or not blockConfig.isLiquid or not block.relativePosition then
+			if not blockConfig or not blockConfig.isLiquid or not block.relativePosition
+				or getBlockCanvas(block) ~= CanvasService:GetActiveCanvas(player)
+			then
 				return nil, nil
 			end
 			local areaOrigin = Vector3.new(area.Position.X, area.Position.Y - 32, area.Position.Z)
@@ -904,7 +924,9 @@ function BuildingService:RemovePlacedLiquid(player: Player, blockId: string): bo
 end
 
 -- Create a block in the world
-function BuildingService:CreateBlockInWorld(player: Player, itemName: string, position: Vector3, size: Vector3): Model?
+-- parent: where the model goes (default: the player's BuildingZone; LoadPlacedBlocks passes the
+-- hidden folder of a canvas that is not shown, see CanvasService)
+function BuildingService:CreateBlockInWorld(player: Player, itemName: string, position: Vector3, size: Vector3, parent: Instance?): Model?
 	local itemConfig = ItemData.GetItem(itemName)
 	if not itemConfig or not itemConfig.buildingPartPath then
 		warn("Invalid building part path for:", itemName)
@@ -950,7 +972,9 @@ function BuildingService:CreateBlockInWorld(player: Player, itemName: string, po
 
 	-- Parent to player's BuildingZone
 	local zone, _, _ = getPlayerBuildingZone(player)
-	if zone then
+	if parent then
+		blockModel.Parent = parent
+	elseif zone then
 		blockModel.Parent = zone
 	else
 		blockModel.Parent = Workspace
@@ -996,7 +1020,11 @@ function BuildingService:LoadPlacedBlocks(player: Player)
 
 		local size = Vector3.new(blockData.size.x, blockData.size.y, blockData.size.z)
 
-		local blockModel = self:CreateBlockInWorld(player, blockData.itemName, worldPosition, size)
+		-- Every canvas is loaded: the hidden ones wait outside the zone (CanvasService)
+		blockData.canvas = getBlockCanvas(blockData)
+		local parent = CanvasService:GetCanvasParent(player, blockData.canvas)
+
+		local blockModel = self:CreateBlockInWorld(player, blockData.itemName, worldPosition, size, parent)
 		if blockModel then
 			-- Store block ID in model
 			local idValue = Instance.new("StringValue")
@@ -1072,6 +1100,7 @@ function BuildingService:KnitStart()
 	InventoryService = Knit.GetService("InventoryService")
 	BlueprintService = Knit.GetService("BlueprintService")
 	ZoneService = Knit.GetService("ZoneService")
+	CanvasService = Knit.GetService("CanvasService")
 
 	-- Load blocks when players join
 	local Players = game:GetService("Players")
