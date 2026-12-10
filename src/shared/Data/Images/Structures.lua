@@ -7,4 +7,5 @@ return {
 	CompletedDriller = "108061547732887",
 	CompletedTanningRack = "119864659824191",
 	CompletedAnvilLavaPool = "92392251648479",
+	CompletedWindMill = "94750209957399",
 }

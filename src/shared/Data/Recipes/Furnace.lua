@@ -74,12 +74,26 @@ return {
 			{ itemName = "GoldIngot", quantity = 1 },
 		},
 	},
+	GlassHalfBlock = {
+		id = "GlassHalfBlock",
+		displayName = "Glass Half Block",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 10,
+		order = 6,
+		inputs = {
+			{ itemName = "Sand", quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "GlassHalfBlock", quantity = 1 },
+		},
+	},
 	IronHalfBlock = {
 		id = "IronHalfBlock",
 		displayName = "Iron Half Block",
 		stationType = "Furnace",
 		craftTime = 10,
-		order = 6,
+		order = 7,
 		inputs = {
 			{ itemName = "IronIngot", quantity = 4 },
 		},
@@ -94,7 +108,7 @@ return {
 		displayName = "Cooked Steak",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 7,
+		order = 8,
 		inputs = {
 			{ itemName = "Steak", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },
@@ -108,7 +122,7 @@ return {
 		displayName = "Cooked Mutton",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 8,
+		order = 9,
 		inputs = {
 			{ itemName = "SheepMeat", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },
@@ -122,7 +136,7 @@ return {
 		displayName = "Cooked Chicken",
 		stationType = "Furnace",
 		craftTime = 6,
-		order = 9,
+		order = 10,
 		inputs = {
 			{ itemName = "RawChicken", quantity = 1 },
 			{ fuelTier = 1, quantity = 1 },

@@ -114,6 +114,20 @@ local Structures = {
 		blueprintType = "AnvilLavaPool",
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.AnvilLavaPool",
 	},
+
+	CompletedWindMill = {
+		name = "CompletedWindMill",
+		displayName = "Windmill",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Windmill. It makes 1 Electricity every 20 minutes, up to 3 in its tank.",
+		modelPath = "Assets.Items.CompletedWindMill",
+		isStructure = true,
+		blueprintType = "WindMill",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.WindMill",
+	},
 }
 
 return Structures

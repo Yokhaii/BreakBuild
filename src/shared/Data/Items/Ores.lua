@@ -116,6 +116,16 @@ local Ores = {
 		modelPath = "ReplicatedStorage.Assets.Items.Coal",
 		fuelValue = 2,
 	},
+	Electricity = {
+		name = "Electricity",
+		displayName = "Electricity",
+		type = "Ore",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Stored power, made by generators like the Windmill",
+		modelPath = "ReplicatedStorage.Assets.Items.Electricity",
+	},
 }
 
 return Ores

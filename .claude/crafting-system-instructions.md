@@ -161,6 +161,7 @@ FURNACE (stationType = "Furnace"):
   --- Tier 2 (Anvil & Lava Pool touching the Furnace, requiredTier = 2) ---
   SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel x4 → 1 GoldIngot
+  GlassHalfBlock (10s): 4 Sand → 1 GlassHalfBlock (no fuel, 2x2x2 building block)
 
 STONECUTTER (stationType = "StoneCutter"):
   HalfStone (3s):    1 Stone → 4 HalfStone

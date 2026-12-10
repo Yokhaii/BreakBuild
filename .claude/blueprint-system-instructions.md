@@ -144,7 +144,16 @@ DRILLER (passive with fuel, see section 16):
   - Anchor = a HalfStone corner of the base ring
   - Needs Coal once built (1 Coal = 15 min, up to 32): a find every 3 minutes, up to 50 stored
 
-CROPFIELD (crops, see section 18):
+WINDMILL (passive generator, id "WindMill", see section 16):
+  - 90 blocks: HalfStone base ring (5x5, corners cut), SprucePlank body + roof ridge, GlassHalfBlock
+    windows, an IronHalfBlock shaft up the middle and axle to the front (-Z), plank sails (1 strip)
+  - + 8 Wool and 4 Leather put in by clicking the ghost (items, section 19): the sail cloth + straps
+  - Anchor = a HalfStone of the front wall. First source of Electricity, needs nothing to run:
+    1 Electricity every 20 minutes (passive.interval 1200), tank of 3 (maxStored), click to collect
+  - Client class WindMill: BirdNest billboard ("2/3 · 12:31", "3/3 · Full") + the WindMill_Sail*
+    parts turn around the SailAxis attachment (its Z axis = the axle) while the tank has room
+
+
   - 28 SprucePlank (2x2x2) border with raised corners + 4 Dirt (4x4x4) plots
   - Anchor = the plank at the sign end; the field extends towards -Z
   - Plant seeds on the plots, harvest the grown crops
@@ -305,6 +314,18 @@ When a player places a block in the BuildingArea:
   6. Server fires BlueprintBlockFilled signal to client:
      (blueprintId, offset, blockType, isCorrect)
   7. Client updates visuals: flash + highlight update
+
+GHOST REVEAL (shared BaseBlueprint:GetVisibleOffsetKeys, used by the server ghost model and the
+client highlights; showAll = every slot, when no building block is held):
+  - Nothing built yet: the anchor (0,0,0), plus the first block of each part that doesn't touch the
+    anchor's part (lowest, closest to the anchor). "Touch" = a face, an edge or a corner
+    (_BuildNeighborMap), so a ring with cut corners (Windmill base) is one part.
+  - Once a block is built: every slot that can be built NOW, layer by layer:
+      on the blueprint's ground level (bottom of its lowest block), or
+      every blueprint block directly below it built, or
+      hanging next to a built block: nothing below it, or a column below that never reaches the
+      ground (the Windmill's bottom sail hangs from its hub, so the hub shows first)
+  - Any slot can still be filled even when not shown (FillBlock doesn't check visibility).
 
 WRONG BLOCKS:
   - Wrong type blocks still fill the slot
@@ -657,10 +678,22 @@ ANVIL & LAVA POOL (Furnace Tier 2): `upgrade = { stationType = "Furnace", tier =
   - Pool: two rings of 12 HalfStone (4x4 outside), the lava sits in the 2x2 hole down to
     the ground. Anvil: a T of 4 IronHalfBlock (one foot, a bar of 3 on top along Z), one
     block away from the pool. Plus 4 LavaBucket deposited in the ghost (items).
-  - The anvil doesn't touch the pool. Ghost slots show from the anchor outward
-    (BaseBlueprint:GetVisibleOffsetKeys), so a part that doesn't touch the anchor's part starts
-    from its own first block (lowest, closest to the anchor): here the anvil foot.
+  - The anvil doesn't touch the pool. Before anything is built the ghost shows the anchor and the
+    first block of each part that doesn't touch the anchor's part (lowest, closest to the anchor):
+    here the anvil foot (GHOST REVEAL, section 9).
   - Ghost: Assets.Blueprints.AnvilLavaPool (building-part clones + BillboardAttach).
+
+WINDMILL MODEL (3DModel/windmill_blueprint.blend, asset WindMill_Blueprint):
+  - The .blend holds the 90 ghost blocks as hidden Ref_Block_* cubes (Reference_WindMill_Root),
+    1 Blender m = 1 stud, anchor block centered at the origin, Roblox (x, y, z) = Blender (x, z, -y).
+  - Completed model: invisible anchor "HalfStone_Block" (PrimaryPart) + BillboardAttach (-2, 12.5, 4)
+    + SailAxis (-2, 8, -4.9), 11 MeshParts WindMill_<Part>. Body (Stone, Wood, Gable, Roof) has
+    structure studs (UV cube 3.0; the sloped Roof is projected along each slope), details (Door,
+    Glass, Iron, Sail_Hub, Sail_Spars, Sail_Wool, Sail_Leather) smaller studs (UV cube 1.0).
+  - WindMill_Glass: Transparency 0.5, CastShadow off. WindMill_Sail* parts: CanCollide off (they turn).
+  - Part.Color = Blender linear color converted to sRGB (exports/windmill_colors.json).
+  - Assets.Items.CompletedWindMill = the same model at scale 0.16, unanchored, welded to the anchor,
+    no attachments. Icon: exports/icons/WindMill_icon.png (IconCam seen from the sails side).
 
 ANVIL & LAVA POOL MODEL (3DModel/anvil_lava_pool_blueprint.blend, asset AnvilLavaPool_Blueprint):
   - Completed model: invisible anchor "HalfStone_Block" (PrimaryPart, pool corner) +

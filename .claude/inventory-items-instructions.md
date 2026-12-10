@@ -150,12 +150,16 @@ STRUCTURE-SPECIFIC:
 BLOCKS:
   Dirt (4x4x4) | Grass (4x4x4) | Stone (4x4x4) | Sand (4x4x4)
   Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | IronHalfBlock (2x2x2) | Bedrock (4x4x4)
+  GlassHalfBlock (2x2x2): semi-transparent (Plastic, Transparency 0.5, CastShadow off, NOT the
+  Glass material). Icon: 3DModel/glass_half_block.blend + 3DModel/make_glass_icon.py (see-through, outline only around it
+  + white shine streaks)
   Water / Lava (4x4x4, isLiquid): never in the inventory, carried in a bucket
   (building-system-instructions.md section 13)
 
 ORES:
   StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
   Leather (crafted: 2 CowSkin at a Tier 2 Workbench; 3DModel/leather.blend)
+  Electricity (only from generators: the Windmill; 3DModel/electricity.blend, held like Coal)
   All stackable (max 64)
 
 TOOLS (Breaking):
@@ -186,10 +190,10 @@ FOOD (type "Food", backpack, cooked in the Furnace):
   CookedSteak (Steak) | CookedMutton (SheepMeat) | CookedChicken (RawChicken)
 
 BLUEPRINTS:
-  WorkbenchBlueprint | FurnaceBlueprint | StoneCutterBlueprint
+  WorkbenchBlueprint | FurnaceBlueprint | StoneCutterBlueprint | ... | WindMillBlueprint
 
 STRUCTURES:
-  CompletedWorkbench | CompletedFurnace | CompletedStoneCutter | CompletedLogCutter
+  CompletedWorkbench | CompletedFurnace | CompletedStoneCutter | CompletedLogCutter | ... | CompletedWindMill
 
 ================================================================================
 5. INVENTORY DATA STRUCTURE

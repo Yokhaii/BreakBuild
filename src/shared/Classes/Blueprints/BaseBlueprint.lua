@@ -213,7 +213,7 @@ end
 
 -- Build a neighbor map: for each block, find all face-adjacent blocks.
 -- Two blocks are face-adjacent if their bounding boxes overlap on two axes
--- and their edges touch (gap = 0) on the third axis.
+-- and their edges touch (gap = 0) on the third axis (same rule as BuildingService placement).
 function BaseBlueprint:_BuildNeighborMap(): { [string]: { [string]: boolean } }
 	if not self.Definition then return {} end
 
@@ -276,9 +276,15 @@ function BaseBlueprint:_BuildNeighborMap(): { [string]: { [string]: boolean } }
 	return neighborMap
 end
 
--- Get offset keys that should be visible as ghost blocks (progressive reveal).
--- The anchor block (0,0,0) is always visible. Filled blocks reveal their face-neighbors,
--- but a block is only shown if every block below it in the same column is filled.
+-- Get offset keys that should be visible as ghost blocks (progressive reveal): every slot that
+-- can be built now, judged by what holds it:
+--   1. on the blueprint's ground level: the ground holds it, always shown
+--   2. on blueprint blocks whose column reaches the ground: shown once those blocks are built
+--   3. otherwise (floating, or over a column hanging in the air like the Windmill's bottom sail):
+--      shown once a block next to it (same layer), above it, or below it on that hanging column
+--      is built
+--   4. nothing next to it at all: its own support, always shown
+-- The anchor (0,0,0) and the first block of each part not touching the anchor's part always show.
 -- If showAll is true, all unfilled blocks are visible.
 function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: boolean }
 	if not self.Definition then return {} end
@@ -306,8 +312,9 @@ function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: bool
 
 	local TOLERANCE = 0.1
 
-	-- Find unfilled blueprint blocks directly below a given block (touching on Y, overlapping on X/Z)
-	local function getUnfilledBlocksBelow(offsetKey)
+	-- Find blueprint blocks directly below a given block (touching on Y, overlapping on X/Z),
+	-- only the unfilled ones unless includeFilled
+	local function getBlocksBelow(offsetKey, includeFilled)
 		local blockReq = offsetKeyToBlock[offsetKey]
 		if not blockReq then return {} end
 
@@ -331,7 +338,7 @@ function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: bool
 				if oMinX < myMaxX - TOLERANCE and myMinX < oMaxX - TOLERANCE
 					and oMinZ < myMaxZ - TOLERANCE and myMinZ < oMaxZ - TOLERANCE then
 					local oKey = self:_OffsetToKey(other.offset)
-					if not self.FilledBlocks[oKey] then
+					if includeFilled or not self.FilledBlocks[oKey] then
 						table.insert(below, oKey)
 					end
 				end
@@ -340,15 +347,30 @@ function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: bool
 		return below
 	end
 
-	-- Recursively reveal unfilled support blocks below a given block
-	local function revealSupportChain(offsetKey, visibleSet)
-		local belowKeys = getUnfilledBlocksBelow(offsetKey)
-		for _, belowKey in ipairs(belowKeys) do
-			if not visibleSet[belowKey] then
-				visibleSet[belowKey] = true
-				revealSupportChain(belowKey, visibleSet)
+	-- The blueprint's ground level: the bottom of its lowest block
+	local groundY = math.huge
+	for _, blockReq in ipairs(self.Definition.blocks) do
+		groundY = math.min(groundY, blockReq.offset.Y - getBlockSize(blockReq).Y / 2)
+	end
+
+	local function isOnGround(blockReq)
+		return math.abs(blockReq.offset.Y - getBlockSize(blockReq).Y / 2 - groundY) < TOLERANCE
+	end
+
+	-- A block whose column of blueprint blocks below reaches the ground or a filled block.
+	-- A hanging column (the Windmill's bottom sail) can't be built from its lowest block
+	local function isOnGroundedColumn(offsetKey, seen)
+		if seen[offsetKey] then return false end
+		seen[offsetKey] = true
+		if isOnGround(offsetKeyToBlock[offsetKey]) then
+			return true
+		end
+		for _, belowKey in ipairs(getBlocksBelow(offsetKey, true)) do
+			if self.FilledBlocks[belowKey] or isOnGroundedColumn(belowKey, seen) then
+				return true
 			end
 		end
+		return false
 	end
 
 	local visible = {}
@@ -396,22 +418,58 @@ function BaseBlueprint:GetVisibleOffsetKeys(showAll: boolean?): { [string]: bool
 		end
 	end
 
-	-- Neighbors of filled blocks become visible if all blocks below them are filled.
-	-- If not supported, reveal the unfilled blocks below instead so the player
-	-- can fill bottom-up without circular deadlocks.
+	local function anyFilled(keys)
+		for _, k in ipairs(keys) do
+			if self.FilledBlocks[k] then return true end
+		end
+		return false
+	end
+
 	for _, blockReq in ipairs(self.Definition.blocks) do
 		local key = self:_OffsetToKey(blockReq.offset)
-		if self.FilledBlocks[key] and neighborMap[key] then
-			for neighborKey, _ in pairs(neighborMap[key]) do
-				if not self.FilledBlocks[neighborKey] then
-					local unfilledBelow = getUnfilledBlocksBelow(neighborKey)
-					if #unfilledBelow == 0 then
-						visible[neighborKey] = true
-					else
-						revealSupportChain(neighborKey, visible)
-					end
+		if self.FilledBlocks[key] then continue end
+
+		-- 1. The ground holds it
+		if isOnGround(blockReq) then
+			visible[key] = true
+			continue
+		end
+
+		-- 2. Blocks below it that reach the ground: all of them must be built
+		local below = getBlocksBelow(key, true)
+		if #below > 0 and isOnGroundedColumn(key, {}) then
+			local supported = true
+			for _, belowKey in ipairs(below) do
+				if not self.FilledBlocks[belowKey] then
+					supported = false
+					break
 				end
 			end
+			if supported then visible[key] = true end
+			continue
+		end
+
+		-- 3. Floating or hanging: a built block next to it (same layer), above it (unless that block
+		--    rests on this one), or below it on its hanging column holds it
+		local size = getBlockSize(blockReq)
+		local myMinY = blockReq.offset.Y - size.Y / 2
+		local myMaxY = blockReq.offset.Y + size.Y / 2
+		local holders = table.clone(below)
+		for neighborKey, _ in pairs(neighborMap[key] or {}) do
+			local other = offsetKeyToBlock[neighborKey]
+			local oSize = getBlockSize(other)
+			local oMinY = other.offset.Y - oSize.Y / 2
+			local oMaxY = other.offset.Y + oSize.Y / 2
+			local sameLayer = oMinY < myMaxY - TOLERANCE and myMinY < oMaxY - TOLERANCE
+			local restsOnThis = math.abs(oMinY - myMaxY) < TOLERANCE and isOnGroundedColumn(neighborKey, {})
+			if sameLayer or (math.abs(oMinY - myMaxY) < TOLERANCE and not restsOnThis) then
+				table.insert(holders, neighborKey)
+			end
+		end
+
+		-- 4. Nothing around it: its own support
+		if #holders == 0 or anyFilled(holders) then
+			visible[key] = true
 		end
 	end
 

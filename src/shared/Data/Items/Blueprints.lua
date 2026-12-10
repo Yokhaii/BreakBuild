@@ -106,6 +106,19 @@ local Blueprints = {
 		isBlueprintTool = true,
 		blueprintType = "AnvilLavaPool",
 	},
+
+	WindMillBlueprint = {
+		name = "WindMillBlueprint",
+		displayName = "Windmill Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building a Windmill",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "WindMill",
+	},
 }
 
 return Blueprints
