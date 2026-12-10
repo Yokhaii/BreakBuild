@@ -1,6 +1,7 @@
 local Workbench = require(script.Workbench)
 local Furnace = require(script.Furnace)
 local Inventory = require(script.Inventory)
+local ElectricityConfig = require(script.Parent.Parent.Config.ElectricityConfig)
 
 local Recipes = {}
 Recipes.All = {}
@@ -39,6 +40,25 @@ local CRAFTS_INVENTORY_RECIPES = {
 -- Station tier a recipe needs (recipe.requiredTier, 1 when not set)
 function Recipes.GetRequiredTier(recipe): number
 	return recipe.requiredTier or 1
+end
+
+-- Electric recipe: can't craft without station charge (recipe.needCharge)
+function Recipes.NeedsCharge(recipe): boolean
+	return recipe.needCharge == true
+end
+
+-- Charge one item uses: what an electric recipe needs, or the boost cost of the others
+function Recipes.GetChargeCost(recipe): number
+	return recipe.chargeCost or ElectricityConfig.DefaultBoostCost
+end
+
+-- Craft time of one boosted item: halved, instant when the normal time is short
+function Recipes.GetBoostedCraftTime(recipe): number
+	local craftTime = recipe.craftTime or 0
+	if craftTime < ElectricityConfig.InstantBelow then
+		return 0
+	end
+	return craftTime * ElectricityConfig.BoostTimeMultiplier
 end
 
 -- Whether a station can craft this recipe (its own, or a backpack recipe at the Workbench).

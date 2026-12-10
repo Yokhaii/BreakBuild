@@ -115,7 +115,7 @@ return {
 		},
 	},
 
-	-- Tier 2 (Tanning Rack): Leather, then iron tools with a leather grip
+	-- Tier 2 (Tanning Rack): Leather, iron tools with a leather grip, then concrete blocks
 	Leather = {
 		id = "Leather",
 		displayName = "Leather",
@@ -207,6 +207,109 @@ return {
 		},
 		outputs = {
 			{ itemName = "IronBucket", quantity = 1 },
+		},
+	},
+	Concrete = {
+		id = "Concrete",
+		displayName = "Concrete",
+		stationType = "Workbench",
+		requiredTier = 2,
+		craftTime = 5,
+		order = 15,
+		inputs = {
+			{ itemName = "Stone", quantity = 4 },
+			{ itemName = "Sand", quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "Concrete", quantity = 1 },
+		},
+	},
+	HalfConcrete = {
+		id = "HalfConcrete",
+		displayName = "Half Concrete",
+		stationType = "Workbench",
+		requiredTier = 2,
+		craftTime = 3,
+		order = 16,
+		inputs = {
+			{ itemName = "Concrete", quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "HalfConcrete", quantity = 4 },
+		},
+	},
+
+	-- Tier 3 (Hydraulic Press): electric steel tools with a leather grip
+	SteelPickaxe = {
+		id = "SteelPickaxe",
+		displayName = "Steel Pickaxe",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 420,
+		needCharge = true, -- electric: each one uses chargeCost % of the station charge
+		chargeCost = 10,
+		order = 17,
+		inputs = {
+			{ itemName = "SteelIngot", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "SteelPickaxe", quantity = 1 },
+		},
+	},
+	SteelAxe = {
+		id = "SteelAxe",
+		displayName = "Steel Axe",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 420,
+		needCharge = true,
+		chargeCost = 10,
+		order = 18,
+		inputs = {
+			{ itemName = "SteelIngot", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "SteelAxe", quantity = 1 },
+		},
+	},
+	SteelShovel = {
+		id = "SteelShovel",
+		displayName = "Steel Shovel",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 420,
+		needCharge = true,
+		chargeCost = 10,
+		order = 19,
+		inputs = {
+			{ itemName = "SteelIngot", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "SteelShovel", quantity = 1 },
+		},
+	},
+	SteelSword = {
+		id = "SteelSword",
+		displayName = "Steel Sword",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 420,
+		needCharge = true,
+		chargeCost = 10,
+		order = 20,
+		inputs = {
+			{ itemName = "SteelIngot", quantity = 3 },
+			{ itemName = "Stick", quantity = 2 },
+			{ itemName = "Leather", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "SteelSword", quantity = 1 },
 		},
 	},
 }

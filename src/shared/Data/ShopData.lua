@@ -12,6 +12,8 @@ ShopData.Prices = {
 	Log = { buyPrice = 16 },
 	SprucePlank = { buyPrice = 24 },
 	HalfStone = { buyPrice = 12 },
+	Concrete = { buyPrice = 100 },
+	HalfConcrete = { buyPrice = 25 },
 
 	-- Ores
 	StoneShard = { buyPrice = 30 },

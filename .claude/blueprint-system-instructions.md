@@ -683,6 +683,15 @@ ANVIL & LAVA POOL (Furnace Tier 2): `upgrade = { stationType = "Furnace", tier =
     here the anvil foot (GHOST REVEAL, section 9).
   - Ghost: Assets.Blueprints.AnvilLavaPool (building-part clones + BillboardAttach).
 
+HYDRAULIC PRESS (Workbench Tier 3): `upgrade = { stationType = "Workbench", tier = 3 }`.
+  - 46 blocks: a 5x3 HalfConcrete base (anchor = a base corner), two IronHalfBlock pillars joined
+    by an IronHalfBlock top bar with one more on top (the cylinder), a SteelHalfBlock rod and 3-wide
+    press plate hanging from it, a 2x2x2 GlassHalfBlock tank one block away from the base and its
+    IronHalfBlock pipe up and across to the top of the pillar. Plus 1 WaterBucket deposited (items):
+    the water fills the tank, the player keeps the IronBucket.
+  - Tier 3 only counts with the Tanning Rack (Tier 2) also touching the Workbench (GetStationTier).
+  - Ghost: Assets.Blueprints.HydraulicPress (building-part clones + BillboardAttach (4, 14.5, 2)).
+
 WINDMILL MODEL (3DModel/windmill_blueprint.blend, asset WindMill_Blueprint):
   - The .blend holds the 90 ghost blocks as hidden Ref_Block_* cubes (Reference_WindMill_Root),
     1 Blender m = 1 stud, anchor block centered at the origin, Roblox (x, y, z) = Blender (x, z, -y).
@@ -708,6 +717,20 @@ ANVIL & LAVA POOL MODEL (3DModel/anvil_lava_pool_blueprint.blend, asset AnvilLav
   - Icons: AnvilLavaPoolBlueprint uses the shared blueprint icon (138694101145915), the structure
     icon is exports/icons/AnvilLavaPool_icon.png (IconCam in the .blend, same angle and sun as
     the Tanning Rack), uploaded as 92392251648479.
+
+HYDRAULIC PRESS MODEL (3DModel/hydraulic_press_blueprint.blend, asset HydraulicPress_Blueprint):
+  - The .blend holds the 46 ghost blocks as hidden Ref_Block_* cubes (Reference_HydraulicPress_Root).
+  - Completed model: invisible anchor "HalfConcrete_Block" (PrimaryPart, base corner) +
+    BillboardAttach (4, 14.5, 2), 12 MeshParts HydraulicPress_<Part>. Body (Plinth, Concrete, Iron,
+    Steel) has structure studs (UV cube 3.0), details (IronDark, SteelLight, Hazard, HazardDark,
+    Gauge, Needle, Glass, Water) smaller studs (UV cube 1.0).
+  - HydraulicPress_Glass: Transparency 0.5, CastShadow off. HydraulicPress_Water: Glass material,
+    Transparency 0.3, CastShadow off, color of Assets.BuildingParts.Water (13, 105, 172).
+  - Part.Color = Blender linear color converted to sRGB (exports/hydraulicpress_colors.json, with
+    the part centers used to place them, CFrame * Angles(0, pi, 0)).
+  - Assets.Items.CompletedHydraulicPress = the same model at scale 0.16, unanchored, welded to the
+    anchor, no BillboardAttach. Icon: exports/icons/HydraulicPress_icon.png (IconCam in the .blend,
+    same angle and sun as the Anvil & Lava Pool), uploaded as 99564297681398.
 
 TANNING RACK MODEL (3DModel/tanningrack_blueprint.blend, asset TanningRack_Blueprint):
   - Completed model: invisible anchor "SprucePlank_Block" (PrimaryPart, bottom of the left

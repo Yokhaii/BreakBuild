@@ -150,6 +150,8 @@ STRUCTURE-SPECIFIC:
 BLOCKS:
   Dirt (4x4x4) | Grass (4x4x4) | Stone (4x4x4) | Sand (4x4x4)
   Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | IronHalfBlock (2x2x2) | Bedrock (4x4x4)
+  SteelHalfBlock (2x2x2) | Concrete (4x4x4) | HalfConcrete (2x2x2): plain Parts like IronHalfBlock,
+  icons from 3DModel/steel_half_block.blend, concrete_block.blend, half_concrete_block.blend
   GlassHalfBlock (2x2x2): semi-transparent (Plastic, Transparency 0.5, CastShadow off, NOT the
   Glass material). Icon: 3DModel/glass_half_block.blend + 3DModel/make_glass_icon.py (see-through, outline only around it
   + white shine streaks)

@@ -70,6 +70,69 @@ return {
 	StatusStrokeThickness = 1.5,
 	StatusFont = Font.fromEnum(Enum.Font.GothamBold),
 
+	-- Status colors before crafting (charge of the matched craft)
+	ChargeStatusFormat = "⚡ %d%% / %d%%", -- station charge / charge the craft needs
+	BoostStatusFormat = "⚡ Boost %d/%d", -- items the charge boosts / items in the craft
+	StatusMissingColor = Color3.fromRGB(255, 80, 80),
+	StatusPartialColor = Color3.fromRGB(255, 190, 60),
+	ErrorColor = Color3.fromRGB(255, 80, 80),
+
+	-- Electricity (Tier 3+): charge %, battery, Electricity slot, boost switch, set apart left of the
+	-- input slots
+	ElectricityAreaSize = UDim2.fromScale(0.24, 0.8),
+	ElectricSlotSize = UDim2.fromScale(0.1, 0.8), -- input/output slots on a Tier 3+ Workbench (narrower: the row is wider)
+	ElectricityAreaPadding = UDim.new(0.03, 0),
+	ElectricityGapSize = UDim2.fromScale(0.02, 0.8),
+	NotElectricityMessage = "Only Electricity goes in this slot",
+
+	ChargeTextSize = UDim2.fromScale(0.17, 0.32),
+	ChargeTextFormat = "%d%%",
+	ChargeTextColor = Color3.fromRGB(255, 255, 255),
+	ChargeTextFont = Font.fromEnum(Enum.Font.GothamBold),
+	ChargeTextStrokeThickness = 1,
+
+	BatterySize = UDim2.fromScale(0.15, 0.8),
+	BatteryAspectRatio = 0.45,
+	BatteryBodySize = UDim2.fromScale(1, 0.9),
+	BatteryNubSize = UDim2.fromScale(0.4, 0.08),
+	BatteryCornerRadius = UDim.new(0.15, 0),
+	BatteryNubCornerRadius = UDim.new(0.3, 0),
+	BatteryFillCornerRadius = UDim.new(0.1, 0),
+	BatteryPadding = UDim.new(0.1, 0),
+	BatteryStrokeThickness = 2,
+	BatteryBodyColor = Color3.fromRGB(25, 25, 30),
+	BatteryTrackColor = Color3.fromRGB(55, 55, 60),
+	BatteryHighColor = Color3.fromRGB(90, 210, 90), -- above BatteryHighThreshold
+	BatteryMidColor = Color3.fromRGB(255, 200, 40),
+	BatteryLowColor = Color3.fromRGB(230, 70, 60), -- at or under BatteryLowThreshold
+	BatteryHighThreshold = 0.5,
+	BatteryLowThreshold = 0.2,
+
+	ChargeSlotSize = UDim2.fromScale(0.42, 1),
+	ChargeSlotColor = Color3.fromRGB(70, 80, 120),
+	ChargeSlotIconSize = UDim2.fromScale(0.3, 0.3),
+	ChargeSlotIconPosition = UDim2.fromScale(0.06, 0.06),
+	ChargeSlotIconTransparency = 0.2,
+
+	SwitchSize = UDim2.fromScale(0.15, 1),
+	SwitchAspectRatio = 0.45,
+	SwitchCornerRadius = UDim.new(0.25, 0),
+	SwitchTrackColor = Color3.fromRGB(35, 35, 40),
+	SwitchStrokeColor = Color3.fromRGB(0, 0, 0),
+	SwitchStrokeThickness = 2,
+	SwitchKnobSize = UDim2.fromScale(0.8, 0.45),
+	SwitchKnobOnPosition = UDim2.fromScale(0.5, 0.05),
+	SwitchKnobOffPosition = UDim2.fromScale(0.5, 0.95),
+	SwitchOnColor = Color3.fromRGB(255, 200, 40),
+	SwitchOffColor = Color3.fromRGB(110, 110, 115),
+	SwitchLabelSize = UDim2.fromScale(0.9, 0.2),
+	SwitchLabelOnPosition = UDim2.fromScale(0.5, 0.75),
+	SwitchLabelOffPosition = UDim2.fromScale(0.5, 0.25),
+	SwitchLabelColor = Color3.fromRGB(255, 255, 255),
+	SwitchLabelFont = Font.fromEnum(Enum.Font.GothamBold),
+	SwitchOnText = "ON",
+	SwitchOffText = "OFF",
+
 	-- Progress bar (on top panel)
 	ProgressBarSize = UDim2.fromScale(0.9, 0.06),
 	ProgressBarPosition = UDim2.fromScale(0.5, 0.95),

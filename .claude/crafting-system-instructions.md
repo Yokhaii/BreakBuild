@@ -135,6 +135,32 @@ STATION TIERS (requiredTier):
     ONE selected at a time (selecting another replaces it, clicking the selected one clears
     it); none selected = every recipe. Local UI state, resets on reopen.
 
+ELECTRICITY (Tier 3+ stations, src/shared/Config/ElectricityConfig.lua):
+  A station at MinStationTier (3) or more has a CHARGE in percent, saved per station:
+  Crafting.Charges[blueprintId] = 0..100, and a BOOST SWITCH: Crafting.Boosts[blueprintId] = true.
+  - AddCharge(blueprintId, quantity): Electricity items from the inventory, each +ChargePerItem (20%),
+    only as many as fit under MaxCharge (100%: an item is never half used). Never given back.
+  - Electric recipes (recipe.needCharge = true, recipe.chargeCost = % per item, the steel tools: 10%):
+    refused without charge ("Needs 10% charge"); a batch only crafts the items the charge covers
+    (the rest of the pool goes back to the inventory). Charge is taken when the craft starts.
+  - SetBoost(blueprintId, enabled): with the switch ON, a timed non-electric craft boosts the items
+    the charge covers (Recipes.GetChargeCost: recipe.chargeCost or DefaultBoostCost 1% each):
+    craft time * 0.5, instant when the normal time is under 10s (Recipes.GetBoostedCraftTime).
+    ActiveCrafts[...].boostedUnits = the first N units, getUnitTime gives each unit's time.
+  - Cancel: like fuel, the charge already taken is used.
+  - Lost: releaseStation (station picked up / broken) and clearUnpoweredCharges (any BlueprintChanged,
+    and on join after ResumePlayerCraft): a station below Tier 3 loses its charge and boost.
+  - State: StationStateUpdated adds charge and boost (and craft.boostedUnits, craft.unitTime is the
+    current unit's time).
+  UI (Workbench, Tier 3+), set apart on the left of the input slots: the charge % (small text), a
+  phone-style battery filling with the charge (green > 50%, yellow, red <= 20%), the blue Electricity
+  slot (drop target, small ⚡ icon in its top-left corner, no %), then the boost flick switch (knob up +
+  yellow = ON). The row is left-aligned with narrower slots (Config.ElectricSlotSize) so the output
+  slot stays clear of the Craft button. Electricity dropped on the slot or on an input slot charges
+  the station (CraftingController:AddCharge). Electric recipe cards end with "⚡ 10%". Status before
+  crafting: "⚡ 20% / 30%" (red: can't craft, orange: partial batch), "⚡ Boost 4/5" with the switch ON.
+  The Furnace UI has no Electricity slot yet (its Tier 3, the Welding Station, doesn't exist).
+
 RECIPE LOOKUP:
   Recipes.GetRecipe(recipeId)               -- Single recipe by ID
   Recipes.GetRecipesForStation(stationType) -- All recipes for station type
@@ -151,6 +177,11 @@ WORKBENCH (stationType = "Workbench"):
   Leather (5s):      2 CowSkin → 1 Leather
   Iron tier (5s):    3 IronIngot + 2 Stick + 2 Leather → 1 IronPickaxe/Axe/Shovel/Sword
   IronBucket (5s):   6 IronIngot + 2 Leather → 1 IronBucket
+  Concrete (5s):     4 Stone + 4 Sand → 1 Concrete (4x4x4 building block)
+  HalfConcrete (3s): 1 Concrete → 4 HalfConcrete
+  --- Tier 3 (Hydraulic Press + Tanning Rack touching the Workbench, requiredTier = 3) ---
+  Steel tier (7min): 3 SteelIngot + 2 Stick + 2 Leather → 1 SteelPickaxe/Axe/Shovel/Sword
+                     (electric: needCharge, 10% charge each)
 
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot
@@ -162,6 +193,7 @@ FURNACE (stationType = "Furnace"):
   SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel x4 → 1 GoldIngot
   GlassHalfBlock (10s): 4 Sand → 1 GlassHalfBlock (no fuel, 2x2x2 building block)
+  SteelHalfBlock (20s): 4 SteelIngot → 1 SteelHalfBlock (no fuel, 2x2x2 building block)
 
 STONECUTTER (stationType = "StoneCutter"):
   HalfStone (3s):    1 Stone → 4 HalfStone

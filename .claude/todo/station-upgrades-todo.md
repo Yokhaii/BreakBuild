@@ -1,6 +1,6 @@
 # TODO — Station Upgrades (Workbench & Furnace)
 
-Status: **design agreed (revised 2026-12-01). Workbench Tier 2 (Tanning Rack) done 2026-12-07; the rest not implemented.**
+Status: **design agreed (revised 2026-12-01). Workbench Tier 2 (Tanning Rack) done 2026-12-07; Hydraulic Press structure (Workbench Tier 3) done 2026-12-10 (no electricity yet); the rest not implemented.**
 
 Read first when picking this up: `blueprint-system-instructions.md`, `crafting-system-instructions.md`, `building-system-instructions.md`, and the root `CLAUDE.md` ("New item, end to end") for every new model.
 
@@ -27,6 +27,7 @@ A Workbench or Furnace is upgraded by placing an **upgrade blueprint touching th
 
 - The Robotic Arm is the same structure for both stations. Each station needs its own Robotic Arm.
 - Anvil + Lava Pool: blueprint data, ghost, completed model and structure item done 2026-12-08 (24 HalfStone, 4 IronHalfBlock, 4 LavaBucket deposited); Furnace reads Tier 2 with it. Icons done.
+- Hydraulic Press: blueprint data, ghost, completed model, structure item and icon done 2026-12-10 (15 HalfConcrete, 18 IronHalfBlock, 5 SteelHalfBlock, 8 GlassHalfBlock, 1 WaterBucket deposited); the Workbench reads Tier 3 with it. Needs no charge. New blocks for it: SteelHalfBlock (4 SteelIngot, Furnace T2), Concrete (4 Stone + 4 Sand, Workbench) and HalfConcrete (1 Concrete -> 4).
 - No 4-ingredient Workbench recipes for now (maybe later).
 - Upgrade structures get **increasingly expensive** per tier. The Robotic Arm is the showcase recipe: lots of hard-to-get items.
 
@@ -72,7 +73,7 @@ A slot is one **input ingredient** of a recipe, i.e. one entry of the recipe's `
 ## Electricity (Tier 3+)
 
 - **Electricity** is a new item, shown with a **thunder icon** in the crafting UI.
-- A Tier 3+ station has a **charge from 0 to 100%**. The player charges it by putting Electricity items into it: **1 Electricity = +10%**.
+- A Tier 3+ station has a **charge from 0 to 100%**. The player charges it by putting Electricity items into it: **1 Electricity = +20%** (changed 2026-12-10, was 10%).
 - Two recipe fields, set per recipe:
   - `chargeCost`: charge consumed **per item** (e.g. 1, 5, 10, 20... up to 100).
   - `needCharge`: `true` → electric recipe, can't craft without charge. `false` → `chargeCost` is the boost cost.
@@ -125,9 +126,9 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 
 ## Open questions
 
-- [ ] `chargeCost` value of each recipe.
+- [ ] `chargeCost` value of each recipe (steel tools 10%, boost default 1% per item, decided 2026-12-10).
 - [ ] The new alloy made at the Welding Station (name, inputs).
-- [ ] Recipes for each upgrade blueprint (Anvil + Lava Pool, Tanning Rack, Welding Station, Hydraulic Press, Robotic Arm).
+- [ ] Recipes for each upgrade blueprint (Welding Station, Robotic Arm). Tanning Rack, Anvil + Lava Pool and Hydraulic Press done.
 - [ ] What the Plug is physically (cable, connector block...) and its range.
 - [ ] Fuel Generator / Nuclear Plant exact rates and tank sizes.
 - [ ] Tier and charge stored on the station instance: how they're saved and restored.
@@ -139,13 +140,13 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 - [ ] Data: Electricity item + thunder icon.
 - [ ] Models + icons for each new blueprint (Blender → Roblox pipeline).
 - [x] Server: detect an upgrade blueprint touching a station on completion; apply the tier in order, to one station only. (computed: BlueprintFootprint.GetStationTier)
-- [ ] Server: reset to Tier 1 and clear charge when an upgrade structure is removed. (Tier reset done, computed; charge not built yet)
+- [x] Server: reset to Tier 1 and clear charge when an upgrade structure is removed. (Tier computed; charge cleared by clearUnpoweredCharges, 2026-12-10)
 - [x] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
-- [ ] Recipes: move Iron tools (→ WB T2, + Leather grip), Steel items (→ WB T3); add Leather (Tanning Rack). Steel Ingot + Gold Ingot → F T2 done 2026-12-08.
-- [ ] Crafting: station charge, Electricity item charging (+10%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches).
+- [ ] Recipes: Steel tools at WB T3 done 2026-12-10 (3 SteelIngot + 2 Stick + 2 Leather, 7 min, electric 10%). Iron tools, Leather, Steel Ingot + Gold Ingot done. Concrete + HalfConcrete at WB T2.
+- [x] Crafting: station charge, Electricity item charging (+20%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches). Done 2026-12-10 (Workbench UI; Furnace UI later).
 - [x] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
 - [ ] UI: Furnace redesign: ingredient slots on top (1/2/3 by tier), fuel slot underneath.
-- [ ] UI: charge bar, thunder icon on electric recipes, boost toggle.
+- [x] UI: Electricity slot (charge %) + boost flick switch left of the Workbench input slots, ⚡ cost on electric recipe cards. Done 2026-12-10.
 - [ ] Recipes: new tier recipes (1–3 inputs, whatever makes sense), electric recipes, Iron Gear (WB T2), Steel Gear (WB T3, electric).
 - [ ] UI: show the current tier and the next upgrade on the station.
 - [ ] Generators: Windmill blueprint (tank + collect, like BirdNest). Fuel Generator and Nuclear Plant later.

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local ElectricityConfig = require(ReplicatedStorage.Shared.Config.ElectricityConfig)
 
 local BlueprintService
 local InventoryService
@@ -233,6 +234,10 @@ end
 --   Outputs[blueprintId] = { itemName, quantity }
 --   Fuels[blueprintId] = { itemName, quantity }  -- the Furnace's fuel slot (one fuel type, one stack),
 --     filled by the player (AddFuel), stays there until burned or taken out (RemoveFuel)
+--   Charges[blueprintId] = 0..100  -- a Tier 3+ station's charge in percent (AddCharge: Electricity
+--     items, never given back). Lost when the station drops below Tier 3 or is picked up.
+--   Boosts[blueprintId] = true     -- the boost switch is ON (SetBoost)
+--   ActiveCrafts[...].boostedUnits: the first N units use the boosted craft time (charge paid upfront)
 
 local function getCraftingData(player: Player)
 	local playerData = DataService:GetData(player)
@@ -241,6 +246,8 @@ local function getCraftingData(player: Player)
 	crafting.ActiveCrafts = crafting.ActiveCrafts or {}
 	crafting.Outputs = crafting.Outputs or {}
 	crafting.Fuels = crafting.Fuels or {}
+	crafting.Charges = crafting.Charges or {}
+	crafting.Boosts = crafting.Boosts or {}
 	return crafting
 end
 
@@ -338,17 +345,31 @@ local function stationUsesFuel(stationType: string): boolean
 	return false
 end
 
--- What the client needs to show a station: { craft?, output?, fuel? }
+-- Craft time of the craft's current unit: boosted for the first boostedUnits units
+local function getUnitTime(craft, recipe): number
+	if craft.doneUnits < (craft.boostedUnits or 0) then
+		return Recipes.GetBoostedCraftTime(recipe)
+	end
+	return recipe.craftTime
+end
+
+-- What the client needs to show a station: { craft?, output?, fuel?, charge?, boost? }
 local function getStationState(crafting, blueprintId: string)
 	local craft = crafting.ActiveCrafts[blueprintId]
 	local recipe = craft and Recipes.GetRecipe(craft.recipeId)
-	local state = { output = crafting.Outputs[blueprintId], fuel = crafting.Fuels[blueprintId] }
+	local state = {
+		output = crafting.Outputs[blueprintId],
+		fuel = crafting.Fuels[blueprintId],
+		charge = crafting.Charges[blueprintId],
+		boost = crafting.Boosts[blueprintId] == true,
+	}
 	if craft and recipe then
 		state.craft = {
 			recipeId = craft.recipeId,
 			quantity = craft.quantity,
 			doneUnits = craft.doneUnits,
-			unitTime = recipe.craftTime,
+			boostedUnits = craft.boostedUnits,
+			unitTime = getUnitTime(craft, recipe),
 			unitElapsed = craft.unitStartedAt and os.time() - craft.unitStartedAt or nil,
 			paused = craft.unitStartedAt == nil,
 		}
@@ -370,14 +391,15 @@ local function advanceCraft(crafting, blueprintId: string)
 
 	local output = recipe.outputs[1]
 	local now = os.time()
-	while craft.unitStartedAt and craft.doneUnits < craft.quantity and now - craft.unitStartedAt >= recipe.craftTime do
+	while craft.unitStartedAt and craft.doneUnits < craft.quantity and now - craft.unitStartedAt >= getUnitTime(craft, recipe) do
 		if not outputHasRoom(crafting, blueprintId, output.itemName, output.quantity) then
 			craft.unitStartedAt = nil
 			break
 		end
+		local unitTime = getUnitTime(craft, recipe)
 		addToOutput(crafting, blueprintId, output.itemName, output.quantity)
 		craft.doneUnits = craft.doneUnits + 1
-		craft.unitStartedAt = craft.unitStartedAt + recipe.craftTime
+		craft.unitStartedAt = craft.unitStartedAt + unitTime
 	end
 
 	if craft.doneUnits >= craft.quantity then
@@ -407,7 +429,7 @@ local function updateStation(self, player: Player, blueprintId: string)
 	if not (craft and craft.unitStartedAt) then return end
 
 	local recipe = Recipes.GetRecipe(craft.recipeId)
-	local waitTime = math.max(0, craft.unitStartedAt + recipe.craftTime - os.time())
+	local waitTime = math.max(0, craft.unitStartedAt + getUnitTime(craft, recipe) - os.time())
 	craftTimers[player] = craftTimers[player] or {}
 	craftTimers[player][blueprintId] = task.delay(waitTime, function()
 		craftTimers[player][blueprintId] = nil
@@ -446,6 +468,33 @@ local function releaseStation(self, player: Player, blueprintId: string)
 	if fuel then
 		giveOrDrop(player, fuel.itemName, fuel.quantity)
 		crafting.Fuels[blueprintId] = nil
+	end
+
+	-- The charge is not an item anymore: it is lost with the station
+	crafting.Charges[blueprintId] = nil
+	crafting.Boosts[blueprintId] = nil
+end
+
+-- Whether the station is high enough tier to hold a charge
+local function hasElectricity(player: Player, blueprintId: string): boolean
+	return BlueprintService:GetStationTier(player, blueprintId) >= ElectricityConfig.MinStationTier
+end
+
+-- Stations that lost their Tier 3 upgrade (removed, station moved) lose their charge and boost
+local function clearUnpoweredCharges(self, player: Player)
+	local crafting = getCraftingData(player)
+	if not crafting then return end
+
+	local stationIds = {}
+	for blueprintId in pairs(crafting.Charges) do stationIds[blueprintId] = true end
+	for blueprintId in pairs(crafting.Boosts) do stationIds[blueprintId] = true end
+
+	for blueprintId in pairs(stationIds) do
+		if BlueprintService:GetBlueprint(player, blueprintId) and not hasElectricity(player, blueprintId) then
+			crafting.Charges[blueprintId] = nil
+			crafting.Boosts[blueprintId] = nil
+			updateStation(self, player, blueprintId)
+		end
 	end
 end
 
@@ -505,6 +554,9 @@ function CraftingService:ResumePlayerCraft(player: Player)
 	for blueprintId in pairs(crafting.Fuels) do
 		blueprintIds[blueprintId] = true
 	end
+	for blueprintId in pairs(crafting.Charges) do
+		blueprintIds[blueprintId] = true
+	end
 
 	for blueprintId in pairs(blueprintIds) do
 		if BlueprintService:GetBlueprint(player, blueprintId) then
@@ -513,6 +565,7 @@ function CraftingService:ResumePlayerCraft(player: Player)
 			releaseStation(self, player, blueprintId)
 		end
 	end
+	clearUnpoweredCharges(self, player)
 end
 
 function CraftingService:StartSession(player: Player, blueprintId: string)
@@ -625,11 +678,31 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 		return refuseCraft(self, player, missingFuelReason, blueprintId)
 	end
 
+	-- Charge: an electric recipe only crafts the items the charge covers; with the boost switch
+	-- ON, the other timed recipes boost the items the charge covers, the rest craft at normal speed
+	local charge = crafting.Charges[blueprintId] or 0
+	local chargeCost = Recipes.GetChargeCost(recipe)
+	local chargedUnits, boostedUnits = 0, 0
+	if Recipes.NeedsCharge(recipe) then
+		chargedUnits = math.min(qty, math.floor(charge / chargeCost))
+		if chargedUnits <= 0 then
+			return refuseCraft(self, player, string.format("Needs %d%% charge", chargeCost), blueprintId)
+		end
+		qty = chargedUnits
+	elseif crafting.Boosts[blueprintId] and not isInstant and hasElectricity(player, blueprintId) then
+		boostedUnits = math.min(qty, math.floor(charge / chargeCost))
+		chargedUnits = boostedUnits
+	end
+
 	-- Take the inputs now: they can't be used elsewhere while the craft runs
 	if not removeInputs(player, recipe, qty) then
 		return refuseCraft(self, player, "Failed to consume materials", blueprintId)
 	end
 	burnStationFuel(crafting, blueprintId, recipe, qty)
+	if chargedUnits > 0 then
+		local chargeLeft = charge - chargedUnits * chargeCost
+		crafting.Charges[blueprintId] = chargeLeft > 0 and chargeLeft or nil
+	end
 
 	if isInstant then
 		addToOutput(crafting, blueprintId, output.itemName, output.quantity * qty)
@@ -638,6 +711,7 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 			recipeId = recipeId,
 			quantity = qty,
 			doneUnits = 0,
+			boostedUnits = boostedUnits > 0 and boostedUnits or nil,
 			unitStartedAt = os.time(),
 		}
 	end
@@ -673,7 +747,7 @@ function CraftingService:CollectOutput(player: Player, blueprintId: string)
 	local craft = crafting.ActiveCrafts[blueprintId]
 	if craft and not craft.unitStartedAt then
 		local recipe = Recipes.GetRecipe(craft.recipeId)
-		craft.unitStartedAt = os.time() - (recipe and recipe.craftTime or 0)
+		craft.unitStartedAt = os.time() - (recipe and getUnitTime(craft, recipe) or 0)
 	end
 
 	updateStation(self, player, blueprintId)
@@ -681,7 +755,7 @@ function CraftingService:CollectOutput(player: Player, blueprintId: string)
 end
 
 -- Stops the station's craft: finished units stay in the output slot, the ingredients of the
--- others come back (the fuel is burned)
+-- others come back (the fuel is burned, the charge is used)
 function CraftingService:CancelCraft(player: Player, blueprintId: string)
 	if not getUsableStation(player, blueprintId) then
 		return { success = false, reason = "Station not available" }
@@ -782,6 +856,71 @@ function CraftingService:RemoveFuel(player: Player, blueprintId: string)
 	return { success = true, removed = amount }
 end
 
+-- Puts Electricity items from the inventory into a Tier 3+ station: each one adds
+-- ElectricityConfig.ChargePerItem % of charge, only as many as fit under MaxCharge
+function CraftingService:AddCharge(player: Player, blueprintId: string, quantity: number)
+	if type(blueprintId) ~= "string" or type(quantity) ~= "number" then
+		return { success = false, reason = "Invalid request" }
+	end
+
+	if not getUsableStation(player, blueprintId) then
+		return { success = false, reason = "Station not available" }
+	end
+	if not hasElectricity(player, blueprintId) then
+		return refuseCraft(self, player, string.format("Needs a Tier %d station", ElectricityConfig.MinStationTier), blueprintId)
+	end
+
+	local crafting = getCraftingData(player)
+	local inventory = InventoryService:GetInventory(player)
+	if not (crafting and inventory) then
+		return { success = false, reason = "Cannot access data" }
+	end
+
+	local charge = crafting.Charges[blueprintId] or 0
+	local itemName = ElectricityConfig.ItemName
+	local owned, sources = findItemsByName(inventory, itemName)
+	local room = math.floor((ElectricityConfig.MaxCharge - charge) / ElectricityConfig.ChargePerItem)
+	local amount = math.min(math.floor(quantity), owned, room)
+	if amount <= 0 then
+		return refuseCraft(self, player, owned <= 0 and "Missing " .. itemName or "Charge full", blueprintId)
+	end
+
+	local remaining = amount
+	for _, source in ipairs(sources) do
+		if remaining <= 0 then break end
+		local toRemove = math.min(remaining, source.quantity)
+		InventoryService:RemoveItem(player, source.id, toRemove)
+		remaining = remaining - toRemove
+	end
+
+	crafting.Charges[blueprintId] = charge + amount * ElectricityConfig.ChargePerItem
+	updateStation(self, player, blueprintId)
+	return { success = true, added = amount }
+end
+
+-- The station's boost switch: ON boosts the next crafts of non-electric recipes (paid with charge)
+function CraftingService:SetBoost(player: Player, blueprintId: string, enabled: boolean)
+	if type(blueprintId) ~= "string" or type(enabled) ~= "boolean" then
+		return { success = false, reason = "Invalid request" }
+	end
+
+	if not getUsableStation(player, blueprintId) then
+		return { success = false, reason = "Station not available" }
+	end
+	if not hasElectricity(player, blueprintId) then
+		return refuseCraft(self, player, string.format("Needs a Tier %d station", ElectricityConfig.MinStationTier), blueprintId)
+	end
+
+	local crafting = getCraftingData(player)
+	if not crafting then
+		return { success = false, reason = "Cannot access crafting data" }
+	end
+
+	crafting.Boosts[blueprintId] = enabled or nil
+	updateStation(self, player, blueprintId)
+	return { success = true, boost = enabled }
+end
+
 function CraftingService:GetSession(player: Player)
 	return sessions[player]
 end
@@ -849,6 +988,14 @@ function CraftingService.Client:RemoveFuel(player: Player, blueprintId: string)
 	return self.Server:RemoveFuel(player, blueprintId)
 end
 
+function CraftingService.Client:AddCharge(player: Player, blueprintId: string, quantity: number)
+	return self.Server:AddCharge(player, blueprintId, quantity)
+end
+
+function CraftingService.Client:SetBoost(player: Player, blueprintId: string, enabled: boolean)
+	return self.Server:SetBoost(player, blueprintId, enabled)
+end
+
 function CraftingService.Client:CollectOutput(player: Player, blueprintId: string)
 	return self.Server:CollectOutput(player, blueprintId)
 end
@@ -869,14 +1016,19 @@ function CraftingService:KnitStart()
 	DataService = Knit.GetService("DataService")
 	DroppedItemService = Knit.GetService("DroppedItemService")
 
-	-- A station picked up or broken gives back its output, fuel and unused ingredients
+	-- A station picked up or broken gives back its output, fuel and unused ingredients (its charge
+	-- is lost). Any change can also remove a Tier 3 upgrade: those stations lose their charge.
 	BlueprintService.BlueprintChanged:Connect(function(player, blueprintId)
-		if BlueprintService:GetBlueprint(player, blueprintId) then return end
-
 		local crafting = getCraftingData(player)
-		if crafting and (crafting.ActiveCrafts[blueprintId] or crafting.Outputs[blueprintId] or crafting.Fuels[blueprintId]) then
+		if not crafting then return end
+
+		if not BlueprintService:GetBlueprint(player, blueprintId)
+			and (crafting.ActiveCrafts[blueprintId] or crafting.Outputs[blueprintId] or crafting.Fuels[blueprintId]
+				or crafting.Charges[blueprintId] or crafting.Boosts[blueprintId])
+		then
 			releaseStation(self, player, blueprintId)
 		end
+		clearUnpoweredCharges(self, player)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)

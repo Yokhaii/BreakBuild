@@ -10,6 +10,8 @@ local StudBackground = require(Components.Global.StudBackground)
 local TutorialTargets = require(StarterPlayer.StarterPlayerScripts.Client.Modules.TutorialTargets)
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
+local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
+local ElectricityConfig = require(ReplicatedStorage.Shared.Config.ElectricityConfig)
 
 local Config = require(script.Config)
 
@@ -26,12 +28,22 @@ local function RecipeCard(props, hooks)
 		end
 	end
 
+	-- Ingredients, then the charge an electric recipe needs per item ("⚡ 10%")
+	local materials = table.clone(recipe.inputs or {})
+	if Recipes.NeedsCharge(recipe) then
+		table.insert(materials, {
+			itemName = ElectricityConfig.ItemName,
+			text = string.format(Config.ChargeCostFormat, Recipes.GetChargeCost(recipe)),
+		})
+	end
+
 	local materialElements = {}
-	if recipe.inputs then
-		for i, input in ipairs(recipe.inputs) do
+	local materialFrameSize = #materials > Config.MaterialsBeforeCompact and Config.MaterialFrameSizeCompact or Config.MaterialFrameSize
+	if #materials > 0 then
+		for i, input in ipairs(materials) do
 			local inputImage = Images[input.itemName] or ""
 			materialElements["Material_" .. i] = Roact.createElement("Frame", {
-				Size = Config.MaterialFrameSize,
+				Size = materialFrameSize,
 				BackgroundTransparency = 1,
 				LayoutOrder = i,
 				ZIndex = baseZIndex + 4,
@@ -56,7 +68,7 @@ local function RecipeCard(props, hooks)
 					Size = Config.MaterialAmountSize,
 					Position = Config.MaterialAmountPosition,
 					BackgroundTransparency = 1,
-					Text = tostring(input.quantity),
+					Text = input.text or tostring(input.quantity),
 					TextColor3 = Config.MaterialTextColor,
 					TextScaled = true,
 					FontFace = Config.MaterialFont,

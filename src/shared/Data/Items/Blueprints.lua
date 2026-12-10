@@ -107,6 +107,19 @@ local Blueprints = {
 		blueprintType = "AnvilLavaPool",
 	},
 
+	HydraulicPressBlueprint = {
+		name = "HydraulicPressBlueprint",
+		displayName = "Hydraulic Press Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building a Hydraulic Press",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "HydraulicPress",
+	},
+
 	WindMillBlueprint = {
 		name = "WindMillBlueprint",
 		displayName = "Windmill Blueprint",

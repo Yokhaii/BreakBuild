@@ -115,6 +115,20 @@ local Structures = {
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.AnvilLavaPool",
 	},
 
+	CompletedHydraulicPress = {
+		name = "CompletedHydraulicPress",
+		displayName = "Hydraulic Press",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Hydraulic Press. Place it touching your Workbench to upgrade it to Tier 3.",
+		modelPath = "Assets.Items.CompletedHydraulicPress",
+		isStructure = true,
+		blueprintType = "HydraulicPress",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.HydraulicPress",
+	},
+
 	CompletedWindMill = {
 		name = "CompletedWindMill",
 		displayName = "Windmill",

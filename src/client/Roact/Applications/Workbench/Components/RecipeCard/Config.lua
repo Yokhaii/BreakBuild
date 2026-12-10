@@ -48,12 +48,15 @@ return {
 	-- Materials
 	MaterialsContainerSize = UDim2.fromScale(1, 0.7),
 	MaterialFrameSize = UDim2.fromScale(0.3, 1),
+	MaterialFrameSizeCompact = UDim2.fromScale(0.23, 1), -- cards with more than MaterialsBeforeCompact entries
+	MaterialsBeforeCompact = 3,
 	MaterialAspectRatio = 2.5,
 	MaterialIconSize = UDim2.fromScale(0.4, 0.8),
 	MaterialAmountSize = UDim2.fromScale(0.55, 1),
 	MaterialAmountPosition = UDim2.fromScale(0.45, 0),
 	MaterialTextColor = Color3.fromRGB(0, 0, 0),
 	MaterialFont = Font.fromEnum(Enum.Font.GothamMedium),
+	ChargeCostFormat = "%d%%", -- electric recipes: charge per item, after the Electricity icon
 
 	-- Remove button
 	RemoveButtonSize = UDim2.fromScale(1, 0.455),

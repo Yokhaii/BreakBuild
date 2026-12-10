@@ -53,6 +53,19 @@ local Blocks = {
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.Sand",
 	},
 
+	Concrete = {
+		name = "Concrete",
+		displayName = "Concrete",
+		type = "Block",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Solid block of stone and sand mixed together",
+		modelPath = "ReplicatedStorage.Assets.Items.Concrete",
+		blockSize = Vector3.new(4, 4, 4),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.Concrete",
+	},
+
 	Log = {
 		name = "Log",
 		displayName = "Log",
@@ -92,6 +105,18 @@ local Blocks = {
 		blockSize = Vector3.new(2, 2, 2),
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.HalfStone",
 	},
+	HalfConcrete = {
+		name = "HalfConcrete",
+		displayName = "Half Concrete",
+		type = "Block",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Half a concrete block",
+		modelPath = "ReplicatedStorage.Assets.Items.HalfConcrete",
+		blockSize = Vector3.new(2, 2, 2),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.HalfConcrete",
+	},
 	IronHalfBlock = {
 		name = "IronHalfBlock",
 		displayName = "Iron Half Block",
@@ -103,6 +128,18 @@ local Blocks = {
 		modelPath = "ReplicatedStorage.Assets.Items.IronHalfBlock",
 		blockSize = Vector3.new(2, 2, 2),
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.IronHalfBlock",
+	},
+	SteelHalfBlock = {
+		name = "SteelHalfBlock",
+		displayName = "Steel Half Block",
+		type = "Block",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Half a block of solid steel",
+		modelPath = "ReplicatedStorage.Assets.Items.SteelHalfBlock",
+		blockSize = Vector3.new(2, 2, 2),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.SteelHalfBlock",
 	},
 	GlassHalfBlock = {
 		name = "GlassHalfBlock",

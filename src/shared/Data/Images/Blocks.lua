@@ -2,10 +2,13 @@ return {
 	Dirt = "112376039038048",
 	Stone = "83949076338028",
 	Sand = "91053376177533",
+	Concrete = "79387854560222",
 	Log = "85290543215177",
 	SprucePlank = "76720966239527",
 	Grass = "99469407319795",
 	HalfStone = "103228872952973",
+	HalfConcrete = "76327821547308",
 	IronHalfBlock = "78164473911589",
+	SteelHalfBlock = "83173462730617",
 	GlassHalfBlock = "88103555642209"
 }

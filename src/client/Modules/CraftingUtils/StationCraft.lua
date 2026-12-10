@@ -4,9 +4,11 @@
 	The state comes from CraftingService.StationStateUpdated and is kept in
 	CraftingReducer.StationStates[blueprintId]:
 		{
-			craft = { recipeId, quantity, doneUnits, unitTime, unitElapsed?, paused }?,
+			craft = { recipeId, quantity, doneUnits, boostedUnits?, unitTime, unitElapsed?, paused }?,
 			output = { itemName, quantity }?,  -- results waiting in the output slot
-		fuel = { itemName, quantity }?,    -- the Furnace's fuel slot (stays between smelts)
+			fuel = { itemName, quantity }?,    -- the Furnace's fuel slot (stays between smelts)
+			charge = 0..100?,                  -- a Tier 3+ station's charge in percent
+			boost = boolean,                   -- the boost switch is ON
 			receivedAt = os.clock() when the state arrived,
 		}
 ]=]
@@ -21,6 +23,7 @@ function StationCraft.GetUnitProgress(state): (number, number?)
 	local craft = state and state.craft
 	if not craft then return 0, nil end
 	if craft.paused or not craft.unitElapsed then return 1, nil end
+	if craft.unitTime <= 0 then return 1, 0 end
 
 	local elapsed = craft.unitElapsed + (os.clock() - (state.receivedAt or os.clock()))
 	local secsRemaining = math.max(0, craft.unitTime - elapsed)

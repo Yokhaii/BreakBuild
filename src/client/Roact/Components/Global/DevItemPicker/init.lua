@@ -3,6 +3,7 @@
 	Dev-only panel that appears to the left of any parent panel.
 	Shows all items in the game and lets devs give themselves any item on click.
 	Registers itself as a drop zone so dragged items can be "trashed" onto it.
+	"Clear inventory" button on top empties the whole inventory (second click confirms).
 ]=]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Knit = require(ReplicatedStorage.Packages.Knit)
 local Components = StarterPlayer.StarterPlayerScripts.Client.Roact.Components
 local RightPanel = require(Components.Frames.RightPanel)
 local ItemSlot = require(Components.Global.ItemSlot)
+local DevButton = require(StarterPlayer.StarterPlayerScripts.Client.Roact.Applications.MobSpawner.Components.DevButton)
 
 local DEFAULT_ITEM_ICON = "rbxassetid://95016840981722"
 
@@ -45,6 +47,22 @@ end
 
 local function DevItemPicker(props, hooks)
 	local frameRef = hooks.useValue(Roact.createRef())
+	local confirmingClear, setConfirmingClear = hooks.useState(false)
+
+	-- The confirm state times out so a later single click never clears by surprise
+	hooks.useEffect(function()
+		if not confirmingClear then return end
+		-- A flag, not task.cancel: the reset itself runs this cleanup from inside the delayed thread
+		local cancelled = false
+		task.delay(Config.ClearConfirmTime, function()
+			if not cancelled then
+				setConfirmingClear(false)
+			end
+		end)
+		return function()
+			cancelled = true
+		end
+	end, { confirmingClear })
 
 	hooks.useEffect(function()
 		local frame = frameRef.value:getValue()
@@ -63,6 +81,18 @@ local function DevItemPicker(props, hooks)
 		local InventoryService = Knit.GetService("InventoryService")
 		if InventoryService then
 			InventoryService:AddItemAdmin(itemName, 1)
+		end
+	end
+
+	local function handleClearClick()
+		if not confirmingClear then
+			setConfirmingClear(true)
+			return
+		end
+		setConfirmingClear(false)
+		local InventoryService = Knit.GetService("InventoryService")
+		if InventoryService then
+			InventoryService:DevClearInventory()
 		end
 	end
 
@@ -107,11 +137,20 @@ local function DevItemPicker(props, hooks)
 		ZIndex = 11,
 		[Roact.Ref] = frameRef.value,
 	}, {
+		ClearButton = Roact.createElement(DevButton, {
+			Text = confirmingClear and Config.ClearConfirmText or Config.ClearText,
+			Color = confirmingClear and Config.ClearConfirmColor or Config.ClearColor,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = Config.ClearButtonPosition,
+			Size = Config.ClearButtonSize,
+			ZIndex = 14,
+			OnClick = handleClearClick,
+		}),
 		ScrollFrame = Roact.createElement("ScrollingFrame", {
 			Name = "ItemGrid",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.95, 0.97),
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = Config.GridPosition,
+			Size = Config.GridSize,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,

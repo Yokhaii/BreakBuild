@@ -1104,6 +1104,27 @@ function InventoryService.Client:DevRemoveItem(player: Player, itemId: string)
 	return self.Server:RemoveItem(player, itemId, math.huge)
 end
 
+-- Empties every hotbar and backpack slot (the Hammer is not an inventory item, it stays)
+function InventoryService.Client:DevClearInventory(player: Player)
+	if not RunService:IsStudio() and not DEV_USER_IDS[player.UserId] then
+		return false
+	end
+	local inventory = getInventory(player)
+	if not inventory then return false end
+
+	if inventory.EquippedSlot and inventory.EquippedSlot ~= 0 then
+		self.Server:UnequipItem(player)
+	end
+	for slot = 1, HOTBAR_SIZE do
+		inventory.Hotbar[slot] = nil
+	end
+	for slot = 1, BACKPACK_SIZE do
+		bpSet(inventory.Backpack, slot, nil)
+	end
+	fireInventoryUpdate(self.Server, player, inventory)
+	return true
+end
+
 function InventoryService:IsDevPlayer(player: Player): boolean
 	return DEV_USER_IDS[player.UserId] == true
 end

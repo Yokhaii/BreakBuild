@@ -208,6 +208,26 @@ function CraftingController:RemoveFuel()
 		end)
 end
 
+-- Puts Electricity from the inventory into the open station's charge (Tier 3+)
+function CraftingController:AddCharge(quantity: number)
+	if not currentBlueprintId then return end
+
+	CraftingService:AddCharge(currentBlueprintId, quantity)
+		:catch(function(err)
+			warn("[CraftingController] AddCharge error:", err)
+		end)
+end
+
+-- Flicks the open station's boost switch
+function CraftingController:SetBoost(enabled: boolean)
+	if not currentBlueprintId then return end
+
+	CraftingService:SetBoost(currentBlueprintId, enabled)
+		:catch(function(err)
+			warn("[CraftingController] SetBoost error:", err)
+		end)
+end
+
 -- Craft directly from inventory (no session required)
 function CraftingController:CraftInventoryItem(recipeId: string, quantity: number?)
 	if craftPending then return end
