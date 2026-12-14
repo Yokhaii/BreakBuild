@@ -766,9 +766,11 @@ local function buildNameBillboard(adornee: Instance, text: string)
 end
 
 -- Show the structure name above a completed blueprint, only while the player is in the BuildingArea.
+-- Station upgrades (definition.upgrade: Tanning Rack, Anvil & Lava Pool...) have none: only the
+-- station they upgrade is named.
 -- Called on completion/load and by BlueprintPlacementController when the player enters/leaves the area
 function ClientBaseBlueprint:RefreshNameBillboard()
-	if self.CompletedAt == 0 or not self.Definition then
+	if self.CompletedAt == 0 or not self.Definition or self.Definition.upgrade then
 		self:_DestroyNameBillboard()
 		return
 	end

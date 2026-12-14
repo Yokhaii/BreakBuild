@@ -76,7 +76,8 @@ EXAMPLES:
   Diamond (4.0s base) with IronPickaxe (2.0 speed) = 4.0 / 2.0 = 2 seconds
 
 TOOL TIER HIERARCHY:
-  Hand (0) < Wood (1) < Stone (2) < Iron (3) < Gold (4) < Diamond (5)
+  Hand (0) < Wood (1) < Stone (2) < Iron (3) < Steel (4) < Gold (5) < Diamond (6)
+  (MaterialData.ToolTierOrder and TreeData.ToolTierOrder: a toolTier missing there counts as 0)
 
   Tool must have tier >= material's requiredTier to break it.
 

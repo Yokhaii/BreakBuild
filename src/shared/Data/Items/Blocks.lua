@@ -141,6 +141,18 @@ local Blocks = {
 		blockSize = Vector3.new(2, 2, 2),
 		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.SteelHalfBlock",
 	},
+	DiamondHalfBlock = {
+		name = "DiamondHalfBlock",
+		displayName = "Diamond Half Block",
+		type = "Block",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "Half a block of solid diamond",
+		modelPath = "ReplicatedStorage.Assets.Items.DiamondHalfBlock",
+		blockSize = Vector3.new(2, 2, 2),
+		buildingPartPath = "ReplicatedStorage.Assets.BuildingParts.DiamondHalfBlock",
+	},
 	GlassHalfBlock = {
 		name = "GlassHalfBlock",
 		displayName = "Glass Half Block",

@@ -284,6 +284,8 @@ BaseBlueprint (Client) - Key Methods:
 
   RefreshNameBillboard()
     - Name billboard (definition.displayName) on COMPLETED structures only
+    - None on station upgrades (definition.upgrade: Tanning Rack, Anvil & Lava Pool,
+      Hydraulic Press, Welding Station): only the Workbench / Furnace they upgrade is named
     - Enabled only while the local player is in the BuildingArea:
       BuildingController.BuildingAreaChanged -> BlueprintPlacementController
       calls RefreshNameBillboard on every active blueprint
@@ -504,13 +506,19 @@ A blueprint with a `passive` table produces loot by itself once completed
 
 STORAGE:
   - Loot: PlayerData.PassiveBlueprints[blueprintType].Stored = { {itemName, quantity} }
-    Kept when the structure is picked up (like the Chest).
+  - PICKED UP = EMPTIED (every passive): when no structure of that type is placed anymore
+    (hammer, broken), BlueprintChanged -> emptyPickedUpPassives gives back the stored loot
+    (and fuel, see FUEL), dropped in front of the player if the inventory is full. Placed
+    again, it always starts empty. Also run on join (LoadPlayerBlueprints ->
+    EmptyPickedUpPassives) for loot left in older saves.
   - Timer: PlacedBlueprints[i].passiveLastRollAt (os.time()). Offline time counts
     on rejoin (capped by maxStored); time spent picked up does not.
 
 FLOW:
   - Server ticks every 1s, rolls finished trips for loaded, completed blueprints
-  - ItemsReturned(blueprintId, items, wasOffline) -> client text notification
+  - ItemsReturned(blueprintId, items, wasOffline, blueprintType) -> client text notification.
+    The client reads the texts from the definition by blueprintType: the blueprint itself may
+    not exist client side (hidden canvas, offline finds fired before the build is loaded)
   - StateUpdated(blueprintId, { stored, maxStored, interval, secsRemaining? })
     -> client class SetPassiveState -> crafting billboard reused as timer,
        label = capacity + timer ("3/10 · 1:24", "10/10 · Full")
@@ -524,13 +532,11 @@ Notification texts: passive.foundText / offlineText ("Your Driller dug up %s!").
 FUEL (passive.fuel, the Driller):
   fuel = { itemName = "Coal", secondsPerItem = 900, maxItems = 32 }
   - Produces only while it has fuel and room. Fuel left (seconds) is kept in
-    PassiveBlueprints[blueprintType].FuelSeconds (with the loot, kept on pickup); the current
+    PassiveBlueprints[blueprintType].FuelSeconds (with the loot); the current
     find's progress lives on the placed blueprint (passiveProgress + passiveUpdatedAt).
     Offline time counts, up to the fuel left. Full storage = paused, no fuel burned.
-  - passive.emptyOnPickup (Driller): when no structure of that type is placed anymore
-    (hammer, broken), BlueprintChanged -> emptyPickedUpPassives gives back the stored finds
-    and floor(FuelSeconds / secondsPerItem) fuel items (the one burning is lost), dropped in
-    front of the player if the inventory is full. Placed again, it starts empty.
+  - Picked up: besides the finds, floor(FuelSeconds / secondsPerItem) fuel items come back
+    (the one burning is lost). Placed again, it starts empty.
   - Holding the fuel item, a click on the completed structure -> PassiveBlueprintService:AddFuel
     (ONE per click, refused at maxItems). Any other click collects. ControlHints "Add Coal".
   - State adds isRunning + fuel = { itemName, quantity, maxQuantity, secondsLeft }.
@@ -691,6 +697,30 @@ HYDRAULIC PRESS (Workbench Tier 3): `upgrade = { stationType = "Workbench", tier
     the water fills the tank, the player keeps the IronBucket.
   - Tier 3 only counts with the Tanning Rack (Tier 2) also touching the Workbench (GetStationTier).
   - Ghost: Assets.Blueprints.HydraulicPress (building-part clones + BillboardAttach (4, 14.5, 2)).
+
+WELDING STATION (Furnace Tier 3): `upgrade = { stationType = "Furnace", tier = 3 }`.
+  - 45 blocks, all 2x2x2: a welding table (two 2x2 HalfConcrete legs, one layer, anchor = a left leg
+    corner, under a 6x2 IronHalfBlock top, 2 SteelHalfBlock work piece on it), an IronHalfBlock post
+    behind the table bending forward over it with a SteelHalfBlock torch hanging from its end, and one
+    block away two IronHalfBlock gas cylinders (3 tall, a gap between them) with SteelHalfBlock valves
+    on a 1x3 HalfConcrete plinth, the back valve's IronHalfBlock hose running along to the post top.
+    11 HalfConcrete, 29 IronHalfBlock, 5 SteelHalfBlock. No items.
+  - Tier 3 only counts with the Anvil & Lava Pool (Tier 2) also touching the Furnace (GetStationTier).
+  - Ghost: Assets.Blueprints.WeldingStation (building-part clones + BillboardAttach (7, 10.5, 2)).
+
+WELDING STATION MODEL (3DModel/welding_station_blueprint.blend, asset WeldingStation_Blueprint):
+  - The .blend holds the 45 ghost blocks as hidden Ref_Block_* cubes (Reference_WeldingStation_Root).
+  - Completed model: invisible anchor "HalfConcrete_Block" (PrimaryPart, left leg corner) +
+    BillboardAttach (7, 10.5, 2) + WeldGlow (5.2, 4.6, 0, orange PointLight, Range 7, Shadows on),
+    15 MeshParts WeldingStation_<Part>. Body (Concrete, Iron (frame + gas cylinders), Plate) has
+    structure studs (UV cube 3.0), details (IronDark, Steel, Brass, Hose, HotMetal, Flame, Gauge,
+    Needle, Hazard, HazardDark, Mask, Visor) smaller studs (UV cube 1.0).
+  - HotMetal (weld bead) and Flame (torch flame) are Neon, CastShadow off.
+  - Part.Color = Blender linear color converted to sRGB (exports/weldingstation_colors.json, with
+    the part centers used to place them, CFrame * Angles(0, pi, 0)).
+  - Assets.Items.CompletedWeldingStation = the same model at scale 0.16, unanchored, welded to the
+    anchor, no attachments / light. Icon: exports/icons/WeldingStation_icon.png (IconCam angle of the
+    Hydraulic Press mirrored to the table's front, -Z), uploaded as 111686617588510.
 
 WINDMILL MODEL (3DModel/windmill_blueprint.blend, asset WindMill_Blueprint):
   - The .blend holds the 90 ghost blocks as hidden Ref_Block_* cubes (Reference_WindMill_Root),

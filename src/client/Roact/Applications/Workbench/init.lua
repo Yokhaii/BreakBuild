@@ -49,6 +49,7 @@ local InventoryActions = require(Client.Rodux.Actions.InventoryActions)
 
 local RecipeList = require(script.Components.RecipeList)
 local RecipeFilter = require(Components.Crafting.RecipeFilter)
+local ElectricityPanel = require(Components.Crafting.ElectricityPanel)
 
 local Config = require(script.Config)
 
@@ -407,184 +408,15 @@ local function WorkbenchApplication(props, hooks)
 	-- Tier 3+: charge %, battery, Electricity slot and boost switch, set apart on the left of the
 	-- input slots
 	if isElectric then
-		local electricityConfig = ItemData.GetItem(ElectricityConfig.ItemName)
-		local chargeRatio = math.clamp(charge / ElectricityConfig.MaxCharge, 0, 1)
-		local batteryColor = Config.BatteryLowColor
-		if chargeRatio > Config.BatteryHighThreshold then
-			batteryColor = Config.BatteryHighColor
-		elseif chargeRatio > Config.BatteryLowThreshold then
-			batteryColor = Config.BatteryMidColor
-		end
-
-		craftingAreaChildren.ElectricityArea = Roact.createElement("Frame", {
-			Name = "ElectricityArea",
+		craftingAreaChildren.ElectricityArea = Roact.createElement(ElectricityPanel, {
 			Size = Config.ElectricityAreaSize,
-			BackgroundTransparency = 1,
-			ZIndex = 12,
 			LayoutOrder = -2,
-		}, {
-			UIListLayout = Roact.createElement("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = Config.ElectricityAreaPadding,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			}),
-			ChargeText = Roact.createElement("TextLabel", {
-				Size = Config.ChargeTextSize,
-				BackgroundTransparency = 1,
-				Text = string.format(Config.ChargeTextFormat, charge),
-				TextColor3 = Config.ChargeTextColor,
-				TextScaled = true,
-				FontFace = Config.ChargeTextFont,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				LayoutOrder = 1,
-				ZIndex = 13,
-			}, {
-				UIStroke = Roact.createElement("UIStroke", {
-					Color = Config.StatusStrokeColor,
-					Thickness = Config.ChargeTextStrokeThickness,
-				}),
-			}),
-			-- Phone-style battery: fills from the bottom with the charge
-			Battery = Roact.createElement("Frame", {
-				Name = "Battery",
-				Size = Config.BatterySize,
-				BackgroundTransparency = 1,
-				LayoutOrder = 2,
-				ZIndex = 13,
-			}, {
-				UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
-					AspectRatio = Config.BatteryAspectRatio,
-				}),
-				Nub = Roact.createElement("Frame", {
-					Size = Config.BatteryNubSize,
-					Position = UDim2.fromScale(0.5, 0),
-					AnchorPoint = Vector2.new(0.5, 0),
-					BackgroundColor3 = Config.BatteryBodyColor,
-					BorderSizePixel = 0,
-					ZIndex = 13,
-				}, {
-					UICorner = Roact.createElement("UICorner", {
-						CornerRadius = Config.BatteryNubCornerRadius,
-					}),
-				}),
-				Body = Roact.createElement("Frame", {
-					Size = Config.BatteryBodySize,
-					Position = UDim2.fromScale(0.5, 1),
-					AnchorPoint = Vector2.new(0.5, 1),
-					BackgroundColor3 = Config.BatteryTrackColor,
-					BorderSizePixel = 0,
-					ZIndex = 13,
-				}, {
-					UICorner = Roact.createElement("UICorner", {
-						CornerRadius = Config.BatteryCornerRadius,
-					}),
-					UIStroke = Roact.createElement("UIStroke", {
-						Color = Config.BatteryBodyColor,
-						Thickness = Config.BatteryStrokeThickness,
-					}),
-					UIPadding = Roact.createElement("UIPadding", {
-						PaddingLeft = Config.BatteryPadding,
-						PaddingRight = Config.BatteryPadding,
-						PaddingTop = Config.BatteryPadding,
-						PaddingBottom = Config.BatteryPadding,
-					}),
-					Fill = chargeRatio > 0 and Roact.createElement("Frame", {
-						Size = UDim2.fromScale(1, chargeRatio),
-						Position = UDim2.fromScale(0.5, 1),
-						AnchorPoint = Vector2.new(0.5, 1),
-						BackgroundColor3 = batteryColor,
-						BorderSizePixel = 0,
-						ZIndex = 14,
-					}, {
-						UICorner = Roact.createElement("UICorner", {
-							CornerRadius = Config.BatteryFillCornerRadius,
-						}),
-					}) or nil,
-				}),
-			}),
-			-- Electricity slot: drop Electricity here (small icon in its corner)
-			ChargeSlot = Roact.createElement("Frame", {
-				Name = "ChargeSlot",
-				Size = Config.ChargeSlotSize,
-				BackgroundTransparency = 1,
-				LayoutOrder = 3,
-				ZIndex = 12,
-			}, {
-				UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
-					AspectRatio = 1,
-				}),
-				Slot = Roact.createElement(ItemSlot, {
-					Size = UDim2.fromScale(1, 1),
-					ItemName = electricityConfig and electricityConfig.displayName or ElectricityConfig.ItemName,
-					BackgroundColor = Config.ChargeSlotColor,
-					OnHoverStart = onHoverStart,
-					OnHoverEnd = onHoverEnd,
-					ZIndex = 12,
-				}),
-				Icon = Roact.createElement("ImageLabel", {
-					Size = Config.ChargeSlotIconSize,
-					Position = Config.ChargeSlotIconPosition,
-					BackgroundTransparency = 1,
-					Image = Images[ElectricityConfig.ItemName] or "",
-					ImageTransparency = Config.ChargeSlotIconTransparency,
-					ZIndex = 14,
-				}),
-				DropZoneOverlay = Roact.createElement("Frame", {
-					Name = "DropZoneOverlay",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					ZIndex = 15,
-					[Roact.Ref] = chargeSlotRef.value,
-				}),
-			}),
-			-- Flick switch: knob up + lit = boost ON
-			BoostSwitch = Roact.createElement("TextButton", {
-				Name = "BoostSwitch",
-				Size = Config.SwitchSize,
-				BackgroundColor3 = Config.SwitchTrackColor,
-				BorderSizePixel = 0,
-				Text = "",
-				AutoButtonColor = false,
-				LayoutOrder = 4,
-				ZIndex = 13,
-				[Roact.Event.MouseButton1Click] = onToggleBoost,
-			}, {
-				UIAspectRatioConstraint = Roact.createElement("UIAspectRatioConstraint", {
-					AspectRatio = Config.SwitchAspectRatio,
-				}),
-				UICorner = Roact.createElement("UICorner", {
-					CornerRadius = Config.SwitchCornerRadius,
-				}),
-				UIStroke = Roact.createElement("UIStroke", {
-					Color = Config.SwitchStrokeColor,
-					Thickness = Config.SwitchStrokeThickness,
-				}),
-				Knob = Roact.createElement("Frame", {
-					Size = Config.SwitchKnobSize,
-					Position = boostOn and Config.SwitchKnobOnPosition or Config.SwitchKnobOffPosition,
-					AnchorPoint = Vector2.new(0.5, boostOn and 0 or 1),
-					BackgroundColor3 = boostOn and Config.SwitchOnColor or Config.SwitchOffColor,
-					BorderSizePixel = 0,
-					ZIndex = 14,
-				}, {
-					UICorner = Roact.createElement("UICorner", {
-						CornerRadius = Config.SwitchCornerRadius,
-					}),
-				}),
-				Label = Roact.createElement("TextLabel", {
-					Size = Config.SwitchLabelSize,
-					Position = boostOn and Config.SwitchLabelOnPosition or Config.SwitchLabelOffPosition,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					BackgroundTransparency = 1,
-					Text = boostOn and Config.SwitchOnText or Config.SwitchOffText,
-					TextColor3 = Config.SwitchLabelColor,
-					TextScaled = true,
-					FontFace = Config.SwitchLabelFont,
-					ZIndex = 15,
-				}),
-			}),
+			Charge = charge,
+			BoostOn = boostOn,
+			OnToggleBoost = onToggleBoost,
+			SlotRef = chargeSlotRef.value,
+			OnHoverStart = onHoverStart,
+			OnHoverEnd = onHoverEnd,
 		})
 		craftingAreaChildren.ElectricityGap = Roact.createElement("Frame", {
 			Size = Config.ElectricityGapSize,

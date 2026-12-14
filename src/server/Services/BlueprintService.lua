@@ -795,6 +795,9 @@ function BlueprintService:LoadPlayerBlueprints(player)
 	local CraftingService = Knit.GetService("CraftingService")
 	CraftingService:ResumePlayerCraft(player)
 
+	-- A passive structure picked up in an older save still holding its loot gives it back
+	Knit.GetService("PassiveBlueprintService"):EmptyPickedUpPassives(player)
+
 	-- Which canvas the client shows, and the zone's canvas stand
 	CanvasService:SyncPlayer(player)
 end

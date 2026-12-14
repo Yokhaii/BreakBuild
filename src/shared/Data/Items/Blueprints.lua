@@ -120,6 +120,19 @@ local Blueprints = {
 		blueprintType = "HydraulicPress",
 	},
 
+	WeldingStationBlueprint = {
+		name = "WeldingStationBlueprint",
+		displayName = "Welding Station Blueprint",
+		type = "Blueprint",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A blueprint for building a Welding Station",
+		modelPath = "Assets.Items.Blueprint",
+		isBlueprintTool = true,
+		blueprintType = "WeldingStation",
+	},
+
 	WindMillBlueprint = {
 		name = "WindMillBlueprint",
 		displayName = "Windmill Blueprint",

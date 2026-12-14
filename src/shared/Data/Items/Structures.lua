@@ -129,6 +129,20 @@ local Structures = {
 		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.HydraulicPress",
 	},
 
+	CompletedWeldingStation = {
+		name = "CompletedWeldingStation",
+		displayName = "Welding Station",
+		type = "Structure",
+		stackable = false,
+		maxStack = 1,
+		dropable = false,
+		description = "A completed Welding Station. Place it touching your Furnace to upgrade it to Tier 3.",
+		modelPath = "Assets.Items.CompletedWeldingStation",
+		isStructure = true,
+		blueprintType = "WeldingStation",
+		placementModelPath = "ReplicatedStorage.Assets.CompletedBlueprints.WeldingStation",
+	},
+
 	CompletedWindMill = {
 		name = "CompletedWindMill",
 		displayName = "Windmill",

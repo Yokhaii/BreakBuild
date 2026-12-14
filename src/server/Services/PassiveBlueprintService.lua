@@ -5,7 +5,6 @@
 
 	- Loot waits in playerData.PassiveBlueprints[blueprintType].Stored (one entry per trip,
 	  up to passive.maxStored) until the owner clicks the structure to collect it.
-	  Like the Chest, it is kept when the structure is picked up.
 	- The timer lives on the placed blueprint (bpData.passiveLastRollAt, os.time()), so
 	  offline time counts on rejoin, but time spent picked up does not.
 	- While storage is full the timer is paused.
@@ -18,9 +17,10 @@
 	  (bpData.passiveProgress seconds, bpData.passiveUpdatedAt os.time()).
 	- No fuel or storage full: paused, no fuel burned. Offline time counts, up to the fuel left.
 
-	`passive.emptyOnPickup` (the Driller): once no structure of that type is placed anymore
-	(hammer, broken), the stored loot and every fuel item not started yet go back to the
-	inventory (dropped in front of the player if full), so it is empty when placed again.
+	Picked up: once no structure of that type is placed anymore (hammer, broken), the stored
+	loot and every fuel item not started yet go back to the inventory (dropped in front of the
+	player if full), so a passive structure is always empty when placed again. Also checked on
+	join, for loot left by older saves.
 ]=]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,7 +39,7 @@ local PassiveBlueprintService = Knit.CreateService({
 	Name = "PassiveBlueprintService",
 	Client = {
 		StateUpdated = Knit.CreateSignal(), -- (blueprintId, state)
-		ItemsReturned = Knit.CreateSignal(), -- (blueprintId, items, wasOffline)
+		ItemsReturned = Knit.CreateSignal(), -- (blueprintId, items, wasOffline, blueprintType)
 	},
 })
 
@@ -235,8 +235,8 @@ local function hasPlacedBlueprintOfType(player: Player, blueprintType: string): 
 	return false
 end
 
--- emptyOnPickup passives with no structure placed: give back the stored loot and the fuel
--- items not started yet (the one burning is lost, like fuel burned in the Furnace)
+-- Passives with no structure placed: give back the stored loot and the fuel items
+-- not started yet (the one burning is lost, like fuel burned in the Furnace)
 local function emptyPickedUpPassives(player: Player)
 	local data = DataService:GetData(player)
 	if not data or not data.PassiveBlueprints then return end
@@ -244,7 +244,7 @@ local function emptyPickedUpPassives(player: Player)
 	for blueprintType, storage in pairs(data.PassiveBlueprints) do
 		local definition = BlueprintDefinitions.GetDefinition(blueprintType)
 		local passive = definition and definition.passive
-		if not passive or not passive.emptyOnPickup then continue end
+		if not passive then continue end
 		if hasPlacedBlueprintOfType(player, blueprintType) then continue end
 
 		for _, loot in ipairs(storage.Stored) do
@@ -264,6 +264,12 @@ local function emptyPickedUpPassives(player: Player)
 end
 
 --|| Public Functions ||--
+
+-- Called once the player's blueprints are loaded: loot kept by a structure picked up
+-- before it was emptied on pickup goes back to the inventory
+function PassiveBlueprintService:EmptyPickedUpPassives(player: Player)
+	emptyPickedUpPassives(player)
+end
 
 function PassiveBlueprintService:GetState(player: Player, blueprintId: string)
 	local bpData = getPlacedBlueprintData(player, blueprintId)
@@ -339,7 +345,7 @@ function PassiveBlueprintService:AddFuel(player: Player, blueprintId: string)
 	local now = os.time()
 	local newItems = produceWithFuel(passive, storage, bpData, now)
 	if #newItems > 0 then
-		self.Client.ItemsReturned:Fire(player, blueprintId, newItems, false)
+		self.Client.ItemsReturned:Fire(player, blueprintId, newItems, false, bpData.blueprintType)
 	end
 
 	if (storage.FuelSeconds or 0) + fuel.secondsPerItem > fuel.maxItems * fuel.secondsPerItem then
@@ -392,7 +398,7 @@ function PassiveBlueprintService:KnitStart()
 	-- A nest that just got completed or placed shows its timer right away
 	BlueprintService.BlueprintChanged:Connect(function(player, blueprintId)
 		if not BlueprintService:GetBlueprint(player, blueprintId) then
-			-- Removed (hammer, broken): a Driller gives back what it holds
+			-- Removed (hammer, broken): it gives back what it holds
 			emptyPickedUpPassives(player)
 			return
 		end
@@ -433,7 +439,7 @@ function PassiveBlueprintService:KnitStart()
 					local runningChanged = passive.fuel and wasRunning ~= isRunning(passive, storage)
 					if #newItems > 0 or runningChanged then
 						if #newItems > 0 then
-							self.Client.ItemsReturned:Fire(player, bpData.id, newItems, not tickedPlayers[player])
+							self.Client.ItemsReturned:Fire(player, bpData.id, newItems, not tickedPlayers[player], bpData.blueprintType)
 						end
 						self.Client.StateUpdated:Fire(player, bpData.id, buildState(passive, storage, bpData, now))
 					end

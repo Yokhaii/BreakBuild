@@ -8,5 +8,6 @@ return {
 	CompletedTanningRack = "119864659824191",
 	CompletedAnvilLavaPool = "92392251648479",
 	CompletedHydraulicPress = "99564297681398",
+	CompletedWeldingStation = "111686617588510",
 	CompletedWindMill = "94750209957399",
 }

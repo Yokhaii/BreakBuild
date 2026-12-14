@@ -68,10 +68,10 @@ ASSETS (place file only, NOT synced by Rojo, save the place):
 3. SWORDS
 ================================================================================
 
-  Tools.lua: WoodenSword 1.75 dmg | StoneSword 2.5 | IronSword 3.5 | SteelSword 5,
-  attackSpeed 1.0 each. Hits to kill (Cow 10 / Sheep 8 / Chicken 4 health):
-  Wooden 6/5/3 | Stone 4/4/2 | Iron 3/3/2 | Steel 2/2/1. Cooldown = CombatConfig.BaseAttackCooldown / attackSpeed (0.5s).
-  maxDurability: Wood 20 | Stone 100 | Iron 200 | Steel 500. Each landed hit on a mob
+  Tools.lua: WoodenSword 1.75 dmg | StoneSword 2.5 | IronSword 3.5 | SteelSword 5 | DiamondSword 7,
+  attackSpeed 1.0 (Steel and Diamond 1.5). Hits to kill (Cow 10 / Sheep 8 / Chicken 4 health):
+  Wooden 6/5/3 | Stone 4/4/2 | Iron 3/3/2 | Steel 2/2/1 | Diamond 2/2/1. Cooldown = CombatConfig.BaseAttackCooldown / attackSpeed (0.5s).
+  maxDurability: Wood 20 | Stone 100 | Iron 200 | Steel 500 | Diamond 1000. Each landed hit on a mob
   uses one point (InventoryService:WearEquippedTool); missed swings cost nothing.
   Model: Tool > Model (PrimaryPart = invisible 1/3 stud "Handle" at the middle of the
   grip, rotated like the pickaxe Handle) > <Sword>_Blade / _Guard / _Handle MeshParts,

@@ -57,8 +57,9 @@ TreeData.ToolTierOrder = {
 	Wood = 1,
 	Stone = 2,
 	Iron = 3,
-	Gold = 4,
-	Diamond = 5,
+	Steel = 4,
+	Gold = 5,
+	Diamond = 6,
 }
 
 -- Get tree config by type

@@ -106,7 +106,7 @@ TOOL-SPECIFIC (Breaking Tools):
     toolTier = "Wood",             -- Hand/Wood/Stone/Iron/Gold/Diamond
     canBreakAll = false,           -- Bypass tier check if true
     maxDurability = 20,            -- Uses (completed breaks) before the tool is destroyed
-                                   -- (Wood 20, Stone 100, Iron 200, Steel 500;
+                                   -- (Wood 20, Stone 100, Iron 200, Steel 500, Diamond 1000;
                                    --  nil = unbreakable: Hammer, DevPickaxe)
   }
 
@@ -117,7 +117,7 @@ TOOL-SPECIFIC (Combat, see combat-system-instructions.md):
     damage = 10,                   -- Health removed per hit
     attackSpeed = 1.0,             -- Cooldown = CombatConfig.BaseAttackCooldown / attackSpeed
     maxDurability = 20,            -- Hits on mobs before the sword is destroyed
-                                   -- (Wood 20, Stone 100, Iron 200, Steel 500)
+                                   -- (Wood 20, Stone 100, Iron 200, Steel 500, Diamond 1000)
   }
 
 TOOL-SPECIFIC (Hammer):
@@ -150,7 +150,8 @@ STRUCTURE-SPECIFIC:
 BLOCKS:
   Dirt (4x4x4) | Grass (4x4x4) | Stone (4x4x4) | Sand (4x4x4)
   Log (4x4x4) | SprucePlank (2x2x2) | HalfStone (2x2x2) | IronHalfBlock (2x2x2) | Bedrock (4x4x4)
-  SteelHalfBlock (2x2x2) | Concrete (4x4x4) | HalfConcrete (2x2x2): plain Parts like IronHalfBlock,
+  SteelHalfBlock / DiamondHalfBlock (2x2x2) | Concrete (4x4x4) | HalfConcrete (2x2x2): plain Parts like IronHalfBlock
+  (DiamondHalfBlock = IronHalfBlock in cyan 89,221,237; icon 3DModel/diamond_half_block.blend),
   icons from 3DModel/steel_half_block.blend, concrete_block.blend, half_concrete_block.blend
   GlassHalfBlock (2x2x2): semi-transparent (Plastic, Transparency 0.5, CastShadow off, NOT the
   Glass material). Icon: 3DModel/glass_half_block.blend + 3DModel/make_glass_icon.py (see-through, outline only around it
@@ -160,6 +161,9 @@ BLOCKS:
 
 ORES:
   StoneShard | Stick | IronOre | RawGold | RawDiamond | IronIngot | SteelIngot | GoldIngot
+  Diamond | CarbonFiber | CarbonFiberStick | UraniumOre | UraniumIngot (Tier 3 Furnace materials;
+  3DModel/tier3_items.blend. UraniumOre / UraniumIngot are the Raw Diamond / Steel Ingot models in green.
+  UraniumOre has no source yet)
   Leather (crafted: 2 CowSkin at a Tier 2 Workbench; 3DModel/leather.blend)
   Electricity (only from generators: the Windmill; 3DModel/electricity.blend, held like Coal)
   All stackable (max 64)
@@ -168,11 +172,15 @@ TOOLS (Breaking):
   WoodenPickaxe (speed 1.0, tier Wood)
   StonePickaxe (speed 1.5, tier Stone)
   IronPickaxe (speed 2.0, tier Iron)
-  WoodenAxe / StoneAxe / IronAxe
-  WoodenShovel / StoneShovel / IronShovel
+  SteelPickaxe (speed 2.5, tier Steel)
+  DiamondPickaxe (speed 3.5, tier Diamond)
+  WoodenAxe / StoneAxe / IronAxe / SteelAxe / DiamondAxe
+  WoodenShovel / StoneShovel / IronShovel / SteelShovel / DiamondShovel
+  Diamond tools: the Steel tool models (same meshes and grip) with a diamond head and a carbon fiber
+  handle + a _Weave MeshPart (grey bands) welded to the Handle. 3DModel/tier3_items.blend
 
 TOOLS (Combat):
-  WoodenSword (1.75 dmg) / StoneSword (2.5) / IronSword (3.5) / SteelSword (5)
+  WoodenSword (1.75 dmg) / StoneSword (2.5) / IronSword (3.5) / SteelSword (5) / DiamondSword (7)
 
 TOOLS (Special):
   Hammer (slot 0, removal tool, non-droppable)

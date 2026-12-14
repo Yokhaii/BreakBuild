@@ -28,6 +28,7 @@ A Workbench or Furnace is upgraded by placing an **upgrade blueprint touching th
 - The Robotic Arm is the same structure for both stations. Each station needs its own Robotic Arm.
 - Anvil + Lava Pool: blueprint data, ghost, completed model and structure item done 2026-12-08 (24 HalfStone, 4 IronHalfBlock, 4 LavaBucket deposited); Furnace reads Tier 2 with it. Icons done.
 - Hydraulic Press: blueprint data, ghost, completed model, structure item and icon done 2026-12-10 (15 HalfConcrete, 18 IronHalfBlock, 5 SteelHalfBlock, 8 GlassHalfBlock, 1 WaterBucket deposited); the Workbench reads Tier 3 with it. Needs no charge. New blocks for it: SteelHalfBlock (4 SteelIngot, Furnace T2), Concrete (4 Stone + 4 Sand, Workbench) and HalfConcrete (1 Concrete -> 4).
+- Welding Station: blueprint data, ghost, completed model, structure item and icon done 2026-12-11 (11 HalfConcrete, 29 IronHalfBlock, 5 SteelHalfBlock, no items); the Furnace reads Tier 3 with it (playtested). Furnace UI electricity (charge, Electricity slot, boost switch, "Furnace · Tier 3" title) done 2026-12-11, same component as the Workbench. Tier 3 materials done 2026-12-11: Diamond, Diamond Half Block, Carbon Fiber, Carbon Fiber Stick, Uranium Ingot (Furnace) and the electric Diamond tools (Workbench).
 - No 4-ingredient Workbench recipes for now (maybe later).
 - Upgrade structures get **increasingly expensive** per tier. The Robotic Arm is the showcase recipe: lots of hard-to-get items.
 
@@ -127,8 +128,9 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 ## Open questions
 
 - [ ] `chargeCost` value of each recipe (steel tools 10%, boost default 1% per item, decided 2026-12-10).
-- [ ] The new alloy made at the Welding Station (name, inputs).
-- [ ] Recipes for each upgrade blueprint (Welding Station, Robotic Arm). Tanning Rack, Anvil + Lava Pool and Hydraulic Press done.
+- [x] The Welding Station materials: Diamond (4 Raw Diamond), Diamond Half Block, Carbon Fiber (4 Coal, electric), Carbon Fiber Stick, Uranium Ingot (4 Uranium Ore, electric) → Diamond tools. Done 2026-12-11.
+- [ ] Uranium Ore source (ore block in the Breaking Area, added later by the user) and what Uranium Ingots are for.
+- [ ] Recipes for each upgrade blueprint (Robotic Arm). Tanning Rack, Anvil + Lava Pool, Hydraulic Press and Welding Station done.
 - [ ] What the Plug is physically (cable, connector block...) and its range.
 - [ ] Fuel Generator / Nuclear Plant exact rates and tank sizes.
 - [ ] Tier and charge stored on the station instance: how they're saved and restored.
@@ -143,7 +145,7 @@ WB T2 → Iron Gear → Windmill → Welding Station / Hydraulic Press (T3) → 
 - [x] Server: reset to Tier 1 and clear charge when an upgrade structure is removed. (Tier computed; charge cleared by clearUnpoweredCharges, 2026-12-10)
 - [x] Crafting: `requiredTier` on recipes; filter by station tier (server validates too, not only the UI).
 - [ ] Recipes: Steel tools at WB T3 done 2026-12-10 (3 SteelIngot + 2 Stick + 2 Leather, 7 min, electric 10%). Iron tools, Leather, Steel Ingot + Gold Ingot done. Concrete + HalfConcrete at WB T2.
-- [x] Crafting: station charge, Electricity item charging (+20%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches). Done 2026-12-10 (Workbench UI; Furnace UI later).
+- [x] Crafting: station charge, Electricity item charging (+20%), per-item electric cost, boost mode toggle (halved time, < 10s instant, per-item cost, partial batches). Done 2026-12-10 (Workbench UI; Furnace UI 2026-12-11).
 - [x] UI: Workbench/Furnace crafting panel renders the slot count from the tier instead of a fixed 2.
 - [ ] UI: Furnace redesign: ingredient slots on top (1/2/3 by tier), fuel slot underneath.
 - [x] UI: Electricity slot (charge %) + boost flick switch left of the Workbench input slots, ⚡ cost on electric recipe cards. Done 2026-12-10.

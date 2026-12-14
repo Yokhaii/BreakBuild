@@ -24,6 +24,7 @@ local Driller = require(script.Driller)
 local TanningRack = require(script.TanningRack)
 local AnvilLavaPool = require(script.AnvilLavaPool)
 local HydraulicPress = require(script.HydraulicPress)
+local WeldingStation = require(script.WeldingStation)
 local WindMill = require(script.WindMill)
 
 local Blueprints = {}
@@ -39,6 +40,7 @@ Blueprints.Definitions = {
 	TanningRack = TanningRack,
 	AnvilLavaPool = AnvilLavaPool,
 	HydraulicPress = HydraulicPress,
+	WeldingStation = WeldingStation,
 	WindMill = WindMill,
 }
 

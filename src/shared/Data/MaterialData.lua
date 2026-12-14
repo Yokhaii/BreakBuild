@@ -35,7 +35,7 @@ MaterialData.SpawnWeights = {
     Breaking Properties:
     - breakTime: number - base time in seconds to break this material
     - requiredTier: string - minimum tool tier required to break
-      Tiers: "Wood" < "Stone" < "Iron" < "Gold" < "Diamond"
+      Tiers: "Wood" < "Stone" < "Iron" < "Steel" < "Gold" < "Diamond"
     - requiredToolCategory: string? - tool category required ("Pickaxe", "Axe", "Shovel", "Hammer")
       If nil, any tool (or bare hands) can break it
     - dropMultiplier: number - how many items drop (default 1)
@@ -48,8 +48,9 @@ MaterialData.ToolTierOrder = {
     Wood = 1,
     Stone = 2,
     Iron = 3,
-    Gold = 4,
-    Diamond = 5,
+    Steel = 4,
+    Gold = 5,
+    Diamond = 6,
 }
 
 -- Material properties (can be expanded later)

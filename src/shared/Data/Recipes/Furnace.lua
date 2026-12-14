@@ -159,4 +159,89 @@ return {
 			{ itemName = "CookedChicken", quantity = 1 },
 		},
 	},
+
+	-- Tier 3 (Welding Station): diamond and carbon fiber for the diamond tools, uranium.
+	-- needCharge recipes use chargeCost % of the station charge per item (ElectricityConfig)
+	Diamond = {
+		id = "Diamond",
+		displayName = "Diamond",
+		stationType = "Furnace",
+		requiredTier = 3,
+		craftTime = 60,
+		needCharge = true,
+		chargeCost = 10,
+		order = 12,
+		inputs = {
+			{ itemName = "RawDiamond", quantity = 4 },
+			{ fuelTier = 2, quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "Diamond", quantity = 1 },
+		},
+	},
+	DiamondHalfBlock = {
+		id = "DiamondHalfBlock",
+		displayName = "Diamond Half Block",
+		stationType = "Furnace",
+		requiredTier = 3,
+		craftTime = 20,
+		needCharge = true,
+		chargeCost = 10,
+		order = 13,
+		inputs = {
+			{ itemName = "Diamond", quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "DiamondHalfBlock", quantity = 1 },
+		},
+	},
+	CarbonFiber = {
+		id = "CarbonFiber",
+		displayName = "Carbon Fiber",
+		stationType = "Furnace",
+		requiredTier = 3,
+		craftTime = 90,
+		needCharge = true,
+		chargeCost = 5,
+		order = 14,
+		inputs = {
+			{ itemName = "Coal", quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "CarbonFiber", quantity = 1 },
+		},
+	},
+	CarbonFiberStick = {
+		id = "CarbonFiberStick",
+		displayName = "Carbon Fiber Stick",
+		stationType = "Furnace",
+		requiredTier = 3,
+		craftTime = 60,
+		needCharge = true,
+		chargeCost = 5,
+		order = 15,
+		inputs = {
+			{ itemName = "CarbonFiber", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "CarbonFiberStick", quantity = 1 },
+		},
+	},
+	UraniumIngot = {
+		id = "UraniumIngot",
+		displayName = "Uranium Ingot",
+		stationType = "Furnace",
+		requiredTier = 3,
+		craftTime = 300,
+		needCharge = true,
+		chargeCost = 10,
+		order = 16,
+		inputs = {
+			{ itemName = "UraniumOre", quantity = 4 },
+			{ fuelTier = 2, quantity = 4 },
+		},
+		outputs = {
+			{ itemName = "UraniumIngot", quantity = 1 },
+		},
+	},
 }

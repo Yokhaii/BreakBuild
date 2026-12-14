@@ -10,6 +10,8 @@ local StudBackground = require(Components.Global.StudBackground)
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
+local ElectricityConfig = require(ReplicatedStorage.Shared.Config.ElectricityConfig)
 
 local Config = require(script.Config)
 
@@ -56,12 +58,17 @@ local function RecipeCard(props, hooks)
 		end
 	end
 
-	-- Ingredients first, then a divider and the fuel the furnace burns
+	-- Ingredients first (an electric recipe adds its charge per item, "⚡ 10%"), then a divider and
+	-- the fuel the furnace burns
 	local materialElements = {}
-	if recipe.inputs then
+	local inputs = recipe.inputs and table.clone(recipe.inputs)
+	if inputs and Recipes.NeedsCharge(recipe) then
+		table.insert(inputs, { chargeCost = Recipes.GetChargeCost(recipe) })
+	end
+	if inputs then
 		local hasIngredient = false
 		local hasFuel = false
-		for _, input in ipairs(recipe.inputs) do
+		for _, input in ipairs(inputs) do
 			if input.fuelTier then
 				hasFuel = true
 			else
@@ -79,10 +86,13 @@ local function RecipeCard(props, hooks)
 			})
 		end
 
-		for i, input in ipairs(recipe.inputs) do
+		for i, input in ipairs(inputs) do
 			local inputImage
 			local displayQuantity = input.quantity
-			if input.fuelTier then
+			if input.chargeCost then
+				inputImage = Images[ElectricityConfig.ItemName] or ""
+				displayQuantity = string.format(Config.ChargeCostFormat, input.chargeCost)
+			elseif input.fuelTier then
 				local fuels = ItemData.GetFuelsByTier(input.fuelTier)
 				if #fuels > 0 then
 					local idx = ((fuelIndex - 1) % #fuels) + 1

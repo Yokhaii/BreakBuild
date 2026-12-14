@@ -54,6 +54,7 @@ return {
 	MaterialAmountPosition = UDim2.fromScale(0.45, 0),
 	MaterialTextColor = Color3.fromRGB(0, 0, 0),
 	MaterialFont = Font.fromEnum(Enum.Font.GothamMedium),
+	ChargeCostFormat = "%d%%", -- electric recipes: charge per item, after the Electricity icon
 
 	-- Fuel (shown after the ingredients, past a divider, with a flame badge)
 	FuelLayoutOrderOffset = 100,

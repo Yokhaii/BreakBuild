@@ -128,7 +128,7 @@ STATION TIERS (requiredTier):
   - Recipes.CanCraftAt(recipe, stationType, tier?) / GetRecipesUsableAt(stationType, tier?):
     tier nil = ignore tiers
   - UI: activeSession.tier -> Config.IngredientSlotsByTier (Workbench {2, 3, 3, 3},
-    Furnace {1, 2, 3, 3}); the Workbench title reads "Workbench · Tier 2"
+    Furnace {1, 2, 3, 3}); the titles read "Workbench · Tier 2" / "Furnace · Tier 3"
   - Recipe filters (shared Roact/Components/Crafting/RecipeFilter, Workbench + Furnace):
     toggle buttons above the list, "Tier N" for each tier that has recipes here (the
     Workbench also has "Default" first, for the backpack/Inventory recipes).
@@ -143,6 +143,8 @@ ELECTRICITY (Tier 3+ stations, src/shared/Config/ElectricityConfig.lua):
   - Electric recipes (recipe.needCharge = true, recipe.chargeCost = % per item, the steel tools: 10%):
     refused without charge ("Needs 10% charge"); a batch only crafts the items the charge covers
     (the rest of the pool goes back to the inventory). Charge is taken when the craft starts.
+    The batch is cut to what the charge covers BEFORE the input and fuel checks, so an electric
+    recipe with fuel (UraniumIngot) only needs fuel for those items (Furnace UI: smeltCount).
   - SetBoost(blueprintId, enabled): with the switch ON, a timed non-electric craft boosts the items
     the charge covers (Recipes.GetChargeCost: recipe.chargeCost or DefaultBoostCost 1% each):
     craft time * 0.5, instant when the normal time is under 10s (Recipes.GetBoostedCraftTime).
@@ -152,14 +154,18 @@ ELECTRICITY (Tier 3+ stations, src/shared/Config/ElectricityConfig.lua):
     and on join after ResumePlayerCraft): a station below Tier 3 loses its charge and boost.
   - State: StationStateUpdated adds charge and boost (and craft.boostedUnits, craft.unitTime is the
     current unit's time).
-  UI (Workbench, Tier 3+), set apart on the left of the input slots: the charge % (small text), a
+  UI (Workbench and Furnace, Tier 3+: shared Roact/Components/Crafting/ElectricityPanel), set apart on
+  the left of the input slots: the charge % (small text), a
   phone-style battery filling with the charge (green > 50%, yellow, red <= 20%), the blue Electricity
   slot (drop target, small ⚡ icon in its top-left corner, no %), then the boost flick switch (knob up +
   yellow = ON). The row is left-aligned with narrower slots (Config.ElectricSlotSize) so the output
   slot stays clear of the Craft button. Electricity dropped on the slot or on an input slot charges
   the station (CraftingController:AddCharge). Electric recipe cards end with "⚡ 10%". Status before
   crafting: "⚡ 20% / 30%" (red: can't craft, orange: partial batch), "⚡ Boost 4/5" with the switch ON.
-  The Furnace UI has no Electricity slot yet (its Tier 3, the Welding Station, doesn't exist).
+  Furnace (Tier 3 = Welding Station): same group left of the input area (drop zone "furnace_charge";
+  Electricity dropped on the ingredient row charges it too), Smelt needs the charge for electric
+  recipes, status after the fuel check ("🔥 2/8 fuel" first), electric recipe cards show "⚡ 10%"
+  before the fuel divider.
 
 RECIPE LOOKUP:
   Recipes.GetRecipe(recipeId)               -- Single recipe by ID
@@ -182,6 +188,8 @@ WORKBENCH (stationType = "Workbench"):
   --- Tier 3 (Hydraulic Press + Tanning Rack touching the Workbench, requiredTier = 3) ---
   Steel tier (7min): 3 SteelIngot + 2 Stick + 2 Leather → 1 SteelPickaxe/Axe/Shovel/Sword
                      (electric: needCharge, 10% charge each)
+  Diamond tier (10min): 1 DiamondHalfBlock + 2 CarbonFiberStick → 1 DiamondPickaxe/Axe/Shovel/Sword
+                     (electric: needCharge, 10% charge each; materials from the Tier 3 Furnace)
 
 FURNACE (stationType = "Furnace"):
   IronIngot (10s):   4 IronOre → 1 IronIngot
@@ -194,6 +202,13 @@ FURNACE (stationType = "Furnace"):
   GoldIngot (15s):   4 RawGold + Tier 2 fuel x4 → 1 GoldIngot
   GlassHalfBlock (10s): 4 Sand → 1 GlassHalfBlock (no fuel, 2x2x2 building block)
   SteelHalfBlock (20s): 4 SteelIngot → 1 SteelHalfBlock (no fuel, 2x2x2 building block)
+  --- Tier 3 (Welding Station touching the Furnace, requiredTier = 3) ---
+  Diamond (60s):      4 RawDiamond + Tier 2 fuel x4 → 1 Diamond (electric, 10% charge each)
+  DiamondHalfBlock (20s): 4 Diamond → 1 DiamondHalfBlock (electric, 10% charge each, no fuel, 2x2x2 block)
+  CarbonFiber (90s):  4 Coal → 1 CarbonFiber (electric, 5% charge each, no fuel)
+  CarbonFiberStick (60s): 2 CarbonFiber → 1 CarbonFiberStick (electric, 5% charge each)
+  UraniumIngot (5min): 4 UraniumOre + Tier 2 fuel x4 → 1 UraniumIngot (electric, 10% charge each)
+                     UraniumOre has no source yet (no ore block, not in the Driller): shop only
 
 STONECUTTER (stationType = "StoneCutter"):
   HalfStone (3s):    1 Stone → 4 HalfStone

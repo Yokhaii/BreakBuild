@@ -12,7 +12,7 @@
 	  Categories: "Pickaxe" (stone/ore), "Axe" (logs), "Shovel" (dirt/sand), "Hammer" (structures)
 	- maxDurability: number? - uses before the tool is destroyed (nil = unbreakable)
 	  Breaking tools: one per completed break. Swords: one per hit on a mob.
-	  Wood 20, Stone 100, Iron 200, Steel 500
+	  Wood 20, Stone 100, Iron 200, Steel 500, Diamond 1000
 ]]
 
 local Tools = {
@@ -115,6 +115,21 @@ local Tools = {
 		toolCategory = "Pickaxe",
 		maxDurability = 500,
 	},
+	DiamondPickaxe = {
+		name = "DiamondPickaxe",
+		displayName = "Diamond Pickaxe",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A diamond pickaxe on a carbon fiber handle, the fastest miner",
+		modelPath = "Assets.Items.DiamondPickaxe",
+		isBreakingTool = true,
+		breakSpeed = 3.5,
+		toolTier = "Diamond",
+		toolCategory = "Pickaxe",
+		maxDurability = 1000,
+	},
 
 	-- Axes
 	WoodenAxe = {
@@ -179,6 +194,21 @@ local Tools = {
 		toolTier = "Steel",
 		toolCategory = "Axe",
 		maxDurability = 500,
+	},
+	DiamondAxe = {
+		name = "DiamondAxe",
+		displayName = "Diamond Axe",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A diamond axe on a carbon fiber handle, the fastest woodcutter",
+		modelPath = "Assets.Items.DiamondAxe",
+		isBreakingTool = true,
+		breakSpeed = 3.5,
+		toolTier = "Diamond",
+		toolCategory = "Axe",
+		maxDurability = 1000,
 	},
 
 	-- Shovels
@@ -245,6 +275,21 @@ local Tools = {
 		toolCategory = "Shovel",
 		maxDurability = 500,
 	},
+	DiamondShovel = {
+		name = "DiamondShovel",
+		displayName = "Diamond Shovel",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A diamond shovel on a carbon fiber handle, the fastest digger",
+		modelPath = "Assets.Items.DiamondShovel",
+		isBreakingTool = true,
+		breakSpeed = 3.5,
+		toolTier = "Diamond",
+		toolCategory = "Shovel",
+		maxDurability = 1000,
+	},
 
 	-- Swords (combat tools)
 	WoodenSword = {
@@ -308,6 +353,21 @@ local Tools = {
 		attackSpeed = 1.5,
 		toolTier = "Steel",
 		maxDurability = 500,
+	},
+	DiamondSword = {
+		name = "DiamondSword",
+		displayName = "Diamond Sword",
+		type = "Tool",
+		stackable = false,
+		maxStack = 1,
+		dropable = true,
+		description = "A diamond blade on a carbon fiber grip, the deadliest sword",
+		modelPath = "Assets.Items.DiamondSword",
+		isCombatTool = true,
+		damage = 7, -- Cow in 2 hits, Chicken in 1
+		attackSpeed = 1.5,
+		toolTier = "Diamond",
+		maxDurability = 1000,
 	},
 
 	-- Buckets (see BucketService): an empty bucket scoops a liquid block (bucketFills),

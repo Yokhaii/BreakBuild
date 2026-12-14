@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Knit = require(ReplicatedStorage.Packages.Knit)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+local BlueprintDefinitions = require(ReplicatedStorage.Shared.Data.Blueprints)
 
 local PassiveBlueprint = {}
 
@@ -26,11 +27,12 @@ function PassiveBlueprint:Init()
 		end
 	end)
 
-	-- (blueprintId, items, wasOffline): the bird came back, the Driller dug something up...
-	-- Texts come from the definition (passive.foundText / offlineText, "%s" = what was found)
-	PassiveBlueprintService.ItemsReturned:Connect(function(blueprintId, items, wasOffline)
-		local blueprint = getBlueprint(blueprintId)
-		local passive = blueprint and blueprint.Definition and blueprint.Definition.passive
+	-- (blueprintId, items, wasOffline, blueprintType): the bird came back, the Driller dug something up...
+	-- Texts come from the definition (passive.foundText / offlineText, "%s" = what was found).
+	-- Looked up by type: the blueprint may not be loaded here (other canvas, still joining)
+	PassiveBlueprintService.ItemsReturned:Connect(function(blueprintId, items, wasOffline, blueprintType)
+		local definition = BlueprintDefinitions.GetDefinition(blueprintType)
+		local passive = definition and definition.passive
 		local foundText = passive and passive.foundText or DEFAULT_FOUND_TEXT
 		local offlineText = passive and passive.offlineText or DEFAULT_OFFLINE_TEXT
 

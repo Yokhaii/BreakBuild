@@ -10,5 +10,6 @@ return {
 	HalfConcrete = "76327821547308",
 	IronHalfBlock = "78164473911589",
 	SteelHalfBlock = "83173462730617",
+	DiamondHalfBlock = "125755608323567",
 	GlassHalfBlock = "88103555642209"
 }

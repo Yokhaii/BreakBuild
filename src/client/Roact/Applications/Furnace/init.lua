@@ -11,6 +11,10 @@
 	While the station crafts (StationStates, see StationCraft) the input area shows the ingredients
 	left and is locked, a Cancel button replaces Smelt, and results pile up in the output slot:
 	the player clicks it to take them.
+	Tier 3+ (Welding Station, ElectricityConfig): the Workbench's electricity group
+	(Components/Crafting/ElectricityPanel) set apart on the left of the input area shows the station
+	charge (drop Electricity on its slot, or on the ingredient row), with the boost switch next to it.
+	Electric recipes (needCharge) need the charge; with the switch ON the others are boosted.
 	Mounted as a child of the Backpack's InventoryFrame when CurrentFrame == "Furnace".
 ]=]
 
@@ -27,6 +31,7 @@ local Client = StarterPlayer.StarterPlayerScripts.Client
 local Components = Client.Roact.Components
 local PanelFrame = require(Components.Frames.PanelFrame)
 local RecipeFilter = require(Components.Crafting.RecipeFilter)
+local ElectricityPanel = require(Components.Crafting.ElectricityPanel)
 local TopPanelFrame = require(Components.Frames.TopPanelFrame)
 local FancyText = require(Components.Global.FancyText)
 local ItemSlot = require(Components.Global.ItemSlot)
@@ -40,6 +45,8 @@ local TutorialTargets = require(Client.Modules.TutorialTargets)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Recipes = require(ReplicatedStorage.Shared.Data.Recipes)
 local ItemData = require(ReplicatedStorage.Shared.Data.Items)
+
+local ElectricityConfig = require(ReplicatedStorage.Shared.Config.ElectricityConfig)
 
 local Store = require(Client.Rodux.Store)
 local CraftingPoolActions = require(Client.Rodux.Actions.CraftingPoolActions)
@@ -93,12 +100,32 @@ local function onFuelDrop(item)
 	end
 end
 
+-- Drop on the Electricity slot: the stack charges the station (only what fits is taken)
+local function onChargeDrop(item)
+	if not item then return end
+	if item.itemName ~= ElectricityConfig.ItemName then
+		showError(Config.NotElectricityMessage)
+		return
+	end
+
+	local CraftingController = Knit.GetController("CraftingController")
+	if CraftingController then
+		CraftingController:AddCharge(item.quantity)
+	end
+end
+
 -- Drop on the ingredient row: into the pool, unless the item can only be fuel here (Planks):
--- then it goes into the fuel slot
+-- then it goes into the fuel slot. Electricity charges a Tier 3+ Furnace.
 local function onIngredientDrop(item, fromIdx)
 	if not item or not fromIdx then return end
 
 	local session = Store:getState().CraftingReducer.ActiveSession
+	if item.itemName == ElectricityConfig.ItemName and session
+		and (session.tier or 1) >= ElectricityConfig.MinStationTier
+	then
+		onChargeDrop(item)
+		return
+	end
 	local itemConfig = ItemData.GetItem(item.itemName)
 	if itemConfig and itemConfig.fuelValue and not isIngredientAt(session and session.recipes or {}, item.itemName) then
 		onFuelDrop(item)
@@ -140,6 +167,9 @@ local function FurnaceApplication(props, hooks)
 	local recipes = activeSession and activeSession.recipes or {}
 	local tier = activeSession and activeSession.tier or 1
 	local ingredientSlotCount = Config.IngredientSlotsByTier[tier] or Config.IngredientSlotsByTier[1]
+	local isElectric = tier >= ElectricityConfig.MinStationTier
+	local charge = stationState and stationState.charge or 0
+	local boostOn = stationState ~= nil and stationState.boost == true
 
 	-- Recipe filters: one per tier that has recipes here
 	local filterKeys, hasFilter = {}, {}
@@ -169,9 +199,11 @@ local function FurnaceApplication(props, hooks)
 
 	local ingredientRowRef = hooks.useValue(Roact.createRef())
 	local fuelRowRef = hooks.useValue(Roact.createRef())
+	local chargeSlotRef = hooks.useValue(Roact.createRef())
 
-	-- Drop zones: the ingredient row (ignored while crafting, the item stays in the inventory)
-	-- and the fuel row (always open: fuel waits in the Furnace for the next smelt)
+	-- Drop zones: the ingredient row (ignored while crafting, the item stays in the inventory),
+	-- the fuel row (always open: fuel waits in the Furnace for the next smelt) and, Tier 3+, the
+	-- Electricity slot (always open too: charge waits in the station)
 	hooks.useEffect(function()
 		local ingredientRow = ingredientRowRef.value:getValue()
 		local fuelRow = fuelRowRef.value:getValue()
@@ -181,11 +213,17 @@ local function FurnaceApplication(props, hooks)
 		local onDrop = isCrafting and function() end or onIngredientDrop
 		local cleanupIngredients = InventoryController:RegisterDropZone("furnace_input", "craft_pool", ingredientRow, onDrop)
 		local cleanupFuel = InventoryController:RegisterDropZone("furnace_fuel", "craft_pool", fuelRow, onFuelDrop)
+		local chargeFrame = isElectric and chargeSlotRef.value:getValue()
+		local cleanupCharge = chargeFrame
+			and InventoryController:RegisterDropZone("furnace_charge", "craft_pool", chargeFrame, onChargeDrop)
 		return function()
 			cleanupIngredients()
 			cleanupFuel()
+			if cleanupCharge then
+				cleanupCharge()
+			end
 		end
-	end, { isCrafting })
+	end, { isCrafting, isElectric })
 
 	-- NOTE: Pool restoration on unmount is handled by InventoryController:CloseBackpack()
 	-- We don't restore here to avoid double-restoration race condition
@@ -210,9 +248,17 @@ local function FurnaceApplication(props, hooks)
 	local matchedRecipe, maxCraftCount = RecipeMatcher.MatchRecipe(pool, recipes, selectedRecipeId)
 	local actualCraftCount = matchedRecipe and maxCraftCount or 1
 
-	-- Fuel the matched craft burns, and what the fuel slot gives
+	-- Charge of the matched craft: electric recipes only smelt what the charge covers, the
+	-- boost switch boosts what it covers
+	local chargeCost = matchedRecipe and Recipes.GetChargeCost(matchedRecipe) or 0
+	local coveredCount = chargeCost > 0 and math.min(actualCraftCount, math.floor(charge / chargeCost)) or 0
+	local needsCharge = matchedRecipe ~= nil and Recipes.NeedsCharge(matchedRecipe)
+
+	-- Fuel the matched craft burns (an electric one only smelts what the charge covers), and what
+	-- the fuel slot gives
 	local matchedFuelInput = getFuelInput(matchedRecipe)
-	local fuelNeeded = matchedFuelInput and matchedFuelInput.quantity * actualCraftCount or 0
+	local smeltCount = needsCharge and coveredCount or actualCraftCount
+	local fuelNeeded = matchedFuelInput and matchedFuelInput.quantity * smeltCount or 0
 	local fuelUnits = matchedFuelInput and PoolFill.GetStationFuelUnits(stationFuel, matchedFuelInput.fuelTier) or 0
 	local hasEnoughFuel = fuelUnits >= fuelNeeded
 
@@ -319,11 +365,18 @@ local function FurnaceApplication(props, hooks)
 		end
 	end
 
+	local function onToggleBoost()
+		local CraftingController = Knit.GetController("CraftingController")
+		if CraftingController then
+			CraftingController:SetBoost(not boostOn)
+		end
+	end
+
 	-- Build top panel children
 	local topPanelChildren = {}
 
 	topPanelChildren.Title = Roact.createElement(FancyText, {
-		Text = Config.TitleText,
+		Text = tier > 1 and string.format(Config.TierTitleFormat, Config.TitleText, tier) or Config.TitleText,
 		AnchorPoint = Config.TitleAnchorPoint,
 		Position = Config.TitlePosition,
 		Size = Config.TitleSize,
@@ -457,17 +510,38 @@ local function FurnaceApplication(props, hooks)
 		}, fuelRowChildren),
 	})
 
-	-- Build crafting area
+	-- Build crafting area. Tier 3+: row on the left, so the Electricity group and the output slot
+	-- stay clear of the Smelt button
 	local craftingAreaChildren = {
 		UIListLayout = Roact.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = Config.CraftingAreaPadding,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			HorizontalAlignment = isElectric and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center,
 		}),
 		InputArea = inputArea,
 	}
+
+	-- Tier 3+: charge %, battery, Electricity slot and boost switch, set apart on the left of the
+	-- input area
+	if isElectric then
+		craftingAreaChildren.ElectricityArea = Roact.createElement(ElectricityPanel, {
+			Size = Config.ElectricityAreaSize,
+			LayoutOrder = -2,
+			Charge = charge,
+			BoostOn = boostOn,
+			OnToggleBoost = onToggleBoost,
+			SlotRef = chargeSlotRef.value,
+			OnHoverStart = onHoverStart,
+			OnHoverEnd = onHoverEnd,
+		})
+		craftingAreaChildren.ElectricityGap = Roact.createElement("Frame", {
+			Size = Config.ElectricityGapSize,
+			BackgroundTransparency = 1,
+			LayoutOrder = -1,
+		})
+	end
 
 	craftingAreaChildren.Arrow = Roact.createElement("TextLabel", {
 		Size = Config.ArrowSize,
@@ -558,17 +632,32 @@ local function FurnaceApplication(props, hooks)
 	-- Cancel button while crafting
 	if isCrafting then
 		topPanelChildren.CancelButton = createStationButton(Config.CancelButtonText, Config.CancelButtonColor, onCancel)
-	elseif matchedRecipe and #pool > 0 and hasEnoughFuel and StationCraft.CanStart(stationState, matchedRecipe) then
+	elseif matchedRecipe and #pool > 0 and hasEnoughFuel and StationCraft.CanStart(stationState, matchedRecipe)
+		and (not needsCharge or coveredCount > 0)
+	then
 		topPanelChildren.CraftButton = createStationButton(Config.CraftButtonText, Config.CraftButtonColor, onCraft)
 	end
 
-	-- Craft status: "3/10 · 4:12"; before a smelt the matched craft's fuel when it lacks some ("🔥 2/8")
+	-- Craft status: "3/10 · 4:12"; before a smelt the matched craft's fuel when it lacks some ("🔥 2/8"),
+	-- then its charge: "⚡ 20% / 30%" for an electric recipe, "⚡ Boost 4/5" with the switch ON
 	local statusText, statusColor = nil, Config.StatusTextColor
 	if isCrafting then
 		statusText = StationCraft.GetStatusText(stationState)
 	elseif matchedRecipe and not hasEnoughFuel then
 		statusText = string.format(Config.MissingFuelStatus, fuelUnits, fuelNeeded)
 		statusColor = Config.ErrorColor
+	elseif matchedRecipe and #pool > 0 and needsCharge then
+		statusText = string.format(Config.ChargeStatusFormat, charge, chargeCost * actualCraftCount)
+		if coveredCount <= 0 then
+			statusColor = Config.ErrorColor
+		elseif coveredCount < actualCraftCount then
+			statusColor = Config.StatusPartialColor
+		end
+	elseif matchedRecipe and #pool > 0 and isElectric and boostOn then
+		statusText = string.format(Config.BoostStatusFormat, coveredCount, actualCraftCount)
+		if coveredCount < actualCraftCount then
+			statusColor = Config.StatusPartialColor
+		end
 	end
 
 	topPanelChildren.CraftStatus = statusText and Roact.createElement("TextLabel", {

@@ -312,4 +312,74 @@ return {
 			{ itemName = "SteelSword", quantity = 1 },
 		},
 	},
+
+	-- Tier 3: electric diamond tools on a carbon fiber handle (materials from the Tier 3 Furnace)
+	DiamondPickaxe = {
+		id = "DiamondPickaxe",
+		displayName = "Diamond Pickaxe",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 600,
+		needCharge = true,
+		chargeCost = 10,
+		order = 21,
+		inputs = {
+			{ itemName = "DiamondHalfBlock", quantity = 1 },
+			{ itemName = "CarbonFiberStick", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "DiamondPickaxe", quantity = 1 },
+		},
+	},
+	DiamondAxe = {
+		id = "DiamondAxe",
+		displayName = "Diamond Axe",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 600,
+		needCharge = true,
+		chargeCost = 10,
+		order = 22,
+		inputs = {
+			{ itemName = "DiamondHalfBlock", quantity = 1 },
+			{ itemName = "CarbonFiberStick", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "DiamondAxe", quantity = 1 },
+		},
+	},
+	DiamondShovel = {
+		id = "DiamondShovel",
+		displayName = "Diamond Shovel",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 600,
+		needCharge = true,
+		chargeCost = 10,
+		order = 23,
+		inputs = {
+			{ itemName = "DiamondHalfBlock", quantity = 1 },
+			{ itemName = "CarbonFiberStick", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "DiamondShovel", quantity = 1 },
+		},
+	},
+	DiamondSword = {
+		id = "DiamondSword",
+		displayName = "Diamond Sword",
+		stationType = "Workbench",
+		requiredTier = 3,
+		craftTime = 600,
+		needCharge = true,
+		chargeCost = 10,
+		order = 24,
+		inputs = {
+			{ itemName = "DiamondHalfBlock", quantity = 1 },
+			{ itemName = "CarbonFiberStick", quantity = 2 },
+		},
+		outputs = {
+			{ itemName = "DiamondSword", quantity = 1 },
+		},
+	},
 }

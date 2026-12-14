@@ -18,6 +18,7 @@ return {
 
 	-- Title
 	TitleText = "Furnace",
+	TierTitleFormat = "%s · Tier %d",
 	TitlePosition = UDim2.fromScale(0.02, 0),
 	TitleSize = UDim2.fromScale(0.3, 0.2),
 	TitleAnchorPoint = Vector2.new(0, 0),
@@ -84,6 +85,16 @@ return {
 	StatusFont = Font.fromEnum(Enum.Font.GothamBold),
 	-- Matched smelt without enough fuel in the fuel slot: units in the slot / units needed
 	MissingFuelStatus = "🔥 %d/%d fuel",
+	-- Matched smelt's charge (Tier 3+)
+	ChargeStatusFormat = "⚡ %d%% / %d%%", -- station charge / charge the smelt needs
+	BoostStatusFormat = "⚡ Boost %d/%d", -- items the charge boosts / items in the smelt
+	StatusPartialColor = Color3.fromRGB(255, 190, 60),
+
+	-- Electricity (Tier 3+): Components/Crafting/ElectricityPanel, set apart left of the input area
+	-- (same size as on the Workbench: the crafting area is a bit taller here)
+	ElectricityAreaSize = UDim2.fromScale(0.24, 0.74),
+	ElectricityGapSize = UDim2.fromScale(0.02, 0.74),
+	NotElectricityMessage = "Only Electricity goes in this slot",
 
 	-- Progress bar (on top panel)
 	ProgressBarSize = UDim2.fromScale(0.9, 0.06),

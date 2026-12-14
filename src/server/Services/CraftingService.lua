@@ -668,18 +668,9 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 		return refuseCraft(self, player, "Take the result out first", blueprintId)
 	end
 
-	local hasInputs, missingReason = hasRequiredInputs(player, recipe, qty)
-	if not hasInputs then
-		return refuseCraft(self, player, missingReason, blueprintId)
-	end
-
-	local missingFuelReason = getMissingFuelReason(crafting, blueprintId, recipe, qty)
-	if missingFuelReason then
-		return refuseCraft(self, player, missingFuelReason, blueprintId)
-	end
-
 	-- Charge: an electric recipe only crafts the items the charge covers; with the boost switch
-	-- ON, the other timed recipes boost the items the charge covers, the rest craft at normal speed
+	-- ON, the other timed recipes boost the items the charge covers, the rest craft at normal speed.
+	-- Before the input and fuel checks: those only need what the charge lets craft
 	local charge = crafting.Charges[blueprintId] or 0
 	local chargeCost = Recipes.GetChargeCost(recipe)
 	local chargedUnits, boostedUnits = 0, 0
@@ -692,6 +683,16 @@ function CraftingService:CraftItem(player: Player, recipeId: string, quantity: n
 	elseif crafting.Boosts[blueprintId] and not isInstant and hasElectricity(player, blueprintId) then
 		boostedUnits = math.min(qty, math.floor(charge / chargeCost))
 		chargedUnits = boostedUnits
+	end
+
+	local hasInputs, missingReason = hasRequiredInputs(player, recipe, qty)
+	if not hasInputs then
+		return refuseCraft(self, player, missingReason, blueprintId)
+	end
+
+	local missingFuelReason = getMissingFuelReason(crafting, blueprintId, recipe, qty)
+	if missingFuelReason then
+		return refuseCraft(self, player, missingFuelReason, blueprintId)
 	end
 
 	-- Take the inputs now: they can't be used elsewhere while the craft runs

@@ -14,6 +14,7 @@ ShopData.Prices = {
 	HalfStone = { buyPrice = 12 },
 	Concrete = { buyPrice = 100 },
 	HalfConcrete = { buyPrice = 25 },
+	DiamondHalfBlock = { buyPrice = 6000 },
 
 	-- Ores
 	StoneShard = { buyPrice = 30 },
@@ -25,24 +26,33 @@ ShopData.Prices = {
 	GoldIngot = { buyPrice = 400 },
 	RawGold = { buyPrice = 160 },
 	RawDiamond = { buyPrice = 300 },
+	Diamond = { buyPrice = 1400 },
+	CarbonFiber = { buyPrice = 300 },
+	CarbonFiberStick = { buyPrice = 700 },
+	UraniumOre = { buyPrice = 500 },
+	UraniumIngot = { buyPrice = 2400 },
 
 	-- Tools
 	WoodenPickaxe = { buyPrice = 80 },
 	StonePickaxe = { buyPrice = 160 },
 	IronPickaxe = { buyPrice = 320 },
 	SteelPickaxe = { buyPrice = 600 },
+	DiamondPickaxe = { buyPrice = 8000 },
 	WoodenAxe = { buyPrice = 80 },
 	StoneAxe = { buyPrice = 160 },
 	IronAxe = { buyPrice = 320 },
 	SteelAxe = { buyPrice = 600 },
+	DiamondAxe = { buyPrice = 8000 },
 	WoodenShovel = { buyPrice = 80 },
 	StoneShovel = { buyPrice = 160 },
 	IronShovel = { buyPrice = 320 },
 	SteelShovel = { buyPrice = 600 },
+	DiamondShovel = { buyPrice = 8000 },
 	WoodenSword = { buyPrice = 100 },
 	StoneSword = { buyPrice = 200 },
 	IronSword = { buyPrice = 400 },
 	SteelSword = { buyPrice = 800 },
+	DiamondSword = { buyPrice = 9000 },
 
 	-- Mob drops (sellPrice set: not buy / 10)
 	Steak = { buyPrice = 600, sellPrice = 30 },
