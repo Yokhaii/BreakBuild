@@ -307,10 +307,16 @@ function BreakingService:StartBreaking(player: Player, breakableId: string): boo
 	if not canBreak then
 		breakTime = math.huge
 	else
+		-- canBreakAll tools (DevPickaxe) count as the preferred tool on every material (Axe on Logs, Shovel on Dirt)
+		local toolCategory = toolConfig.toolCategory
+		if toolConfig.canBreakAll then
+			local props = MaterialData.GetProperties(breakable.materialType)
+			toolCategory = props and props.preferredToolCategory or toolCategory
+		end
 		breakTime = MaterialData.GetBreakTime(
 			breakable.materialType,
 			toolConfig.breakSpeed,
-			toolConfig.toolCategory,
+			toolCategory,
 			breakable.customBreakTime
 		)
 	end

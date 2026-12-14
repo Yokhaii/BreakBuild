@@ -29,6 +29,9 @@ local MaterialData = require(ReplicatedStorage.Shared.Data.MaterialData)
 local BreakingConfig = require(ReplicatedStorage.Shared.Config.BreakingConfig)
 local GlobalBreakingConfig = require(ReplicatedStorage.Shared.Config.GlobalBreakingConfig)
 
+-- Modules
+local TouchThumbstick = require(script.Parent.Parent.Modules.TouchThumbstick)
+
 -- BreakingController
 local BreakingController = Knit.CreateController({
 	Name = "BreakingController",
@@ -95,6 +98,10 @@ local breakingColor: Color3? = nil
 -- Mobile breaking state
 local isMobile = false
 local isTouchBreaking = false
+local breakingTouch: InputObject? = nil -- Finger held since it started a break: keeps breaking the next block under it
+local lastGoneId: string? = nil -- Last block broken / stopped by the server, can still be in the Workspace for a moment
+local lastGoneAt = 0
+local GONE_RETARGET_DELAY = 0.5
 
 local VFX_FOLDER_PATH = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("VFX"):WaitForChild("Breaking"):WaitForChild("4x4")
 
@@ -510,19 +517,6 @@ local function updatePreview()
 	updatePreviewHighlight(breakableId, model)
 end
 
-local function isInBreakingRange(breakableId: string): boolean
-	local breakable = breakableData[breakableId]
-	if not breakable then return false end
-
-	local character = player.Character
-	if not character then return false end
-
-	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-	if not humanoidRootPart then return false end
-
-	return (breakable.position - humanoidRootPart.Position).Magnitude <= BreakingConfig.BreakRange
-end
-
 --|| Breaking Functions ||--
 
 local function stopBreaking()
@@ -606,17 +600,44 @@ local function updateCantBreakFeedback()
 	end
 end
 
-local function updateBreaking()
-	if isTouchBreaking then
-		-- Mobile: breaking persists until stopped by tap or out of range
-		if not currentBreakingId then return end
+-- Mobile: the breakable under a screen point, skipping the block that just broke
+local function getTouchTarget(screenX: number, screenY: number): (string?, Instance?)
+	if BucketController:HasTargetAt(screenX, screenY) then return nil, nil end
 
-		if not isInBreakingRange(currentBreakingId) then
+	local breakableId, model = detectBreakableUnderCursor(screenX, screenY)
+	if breakableId and breakableId == lastGoneId and os.clock() - lastGoneAt < GONE_RETARGET_DELAY then
+		return nil, nil
+	end
+	return breakableId, model
+end
+
+local function startTouchBreaking(breakableId: string, model: Instance?)
+	startBreaking(breakableId, model)
+	-- After startBreaking: stopping the previous touch break clears the highlight
+	updatePreviewHighlight(breakableId, model)
+	isTouchBreaking = true
+end
+
+-- Mobile: while the breaking finger is down, break whatever is under it
+-- (follows the finger, and moves on to the next block once one breaks)
+local function updateTouchBreaking(touch: InputObject)
+	local breakableId, model = getTouchTarget(touch.Position.X, touch.Position.Y)
+	if not breakableId then
+		if currentBreakingId then
 			stopBreaking()
-			return
 		end
+		return
+	end
 
-		updateCantBreakFeedback()
+	if breakableId ~= currentBreakingId then
+		startTouchBreaking(breakableId, model)
+	end
+	updateCantBreakFeedback()
+end
+
+local function updateBreaking()
+	if breakingTouch then
+		updateTouchBreaking(breakingTouch)
 	else
 		-- PC: hold mouse to break
 		if not isMouseDown then
@@ -676,6 +697,8 @@ end
 
 local function onBreakingStopped(breakableId: string)
 	if breakableId == currentBreakingId then
+		lastGoneId = breakableId
+		lastGoneAt = os.clock()
 		stopBreaking()
 	end
 end
@@ -688,6 +711,8 @@ local function onBreakableBroken(breakableId: string, dropItem: string, position
 
 	-- Stop breaking if we were breaking this
 	if currentBreakingId == breakableId then
+		lastGoneId = breakableId
+		lastGoneAt = os.clock()
 		stopBreaking()
 	end
 
@@ -762,19 +787,25 @@ local function onInputBegan(input: InputObject, gameProcessed: boolean)
 	if gameProcessed then return end
 
 	if input.UserInputType == Enum.UserInputType.Touch then
-		-- Mobile: tap to start/switch/stop breaking
+		-- Mobile: hold to break, block after block while the finger stays down
+		-- The movement thumbstick's touches aren't gameProcessed: ignore them entirely
+		if TouchThumbstick.IsInArea(input.Position) then
+			return
+		end
 		local screenX = input.Position.X
 		local screenY = input.Position.Y
 		if BucketController:HasTargetAt(screenX, screenY) then
 			return
 		end
-		local breakableId, model = detectBreakableUnderCursor(screenX, screenY)
 
+		local breakableId, model = getTouchTarget(screenX, screenY)
 		if breakableId then
-			updatePreviewHighlight(breakableId, model)
-			startBreaking(breakableId, model)
-			isTouchBreaking = true
+			breakingTouch = input
+			if breakableId ~= currentBreakingId then
+				startTouchBreaking(breakableId, model)
+			end
 		else
+			breakingTouch = nil
 			if currentBreakingId then
 				stopBreaking()
 			end
@@ -787,6 +818,9 @@ end
 
 local function onInputEnded(input: InputObject, gameProcessed: boolean)
 	if input.UserInputType == Enum.UserInputType.Touch then
+		-- Only the breaking finger stops it (not the joystick thumb)
+		if input ~= breakingTouch then return end
+		breakingTouch = nil
 		if currentBreakingId then
 			stopBreaking()
 		end

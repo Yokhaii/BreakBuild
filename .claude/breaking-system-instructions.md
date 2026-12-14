@@ -119,6 +119,17 @@ CLIENT SIDE (BreakingController):
   5. On mouse down: call BreakingService:StartBreaking(breakableId)
   6. On mouse up or out of range: call BreakingService:StopBreaking()
 
+  TOUCH: same as holding the mouse. The touch that started a break is kept
+  (breakingTouch); while that finger stays down, every frame it breaks whatever
+  is under it (updateTouchBreaking): sliding the finger / turning the camera
+  switches target, nothing under it stops, and once a block breaks the next
+  one under the finger starts right away. Range = the hit point, like PC. Only lifting
+  THAT finger stops it (the joystick thumb doesn't). The block just broken /
+  stopped by the server is skipped for 0.5s (it can still be in the Workspace).
+  Touches on the movement thumbstick are ignored (Modules/TouchThumbstick: the
+  Dynamic Thumbstick's touches arrive with gameProcessed = false, its area is the
+  real TouchGui frame, bottom-left 40% x 2/3).
+
 SERVER SIDE (BreakingService):
   1. StartBreaking(breakableId) receives request
   2. Look up breakable (per-player OR global table)
@@ -295,6 +306,10 @@ Tool Config Properties:
     isBreakingTool = true,    -- Must be true
     canBreakAll = false,      -- Bypass tier check if true
   }
+
+  PREFERRED CATEGORY: Dirt/Grass/Sand prefer a Shovel, Log an Axe. Any other tool
+  breaks them at bare-hand speed (MaterialData.GetBreakTime). A canBreakAll tool
+  (DevPickaxe, breakSpeed 50) counts as the preferred tool, so it is fast on everything.
 
 ================================================================================
 12. BREAKING STREAK

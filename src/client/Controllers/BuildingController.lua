@@ -17,6 +17,9 @@ local Store = require(StarterPlayer.StarterPlayerScripts.Client.Rodux.Store)
 local Actions = StarterPlayer.StarterPlayerScripts.Client.Rodux.Actions
 local InventoryActions = require(Actions.InventoryActions)
 
+-- Modules
+local TouchThumbstick = require(StarterPlayer.StarterPlayerScripts.Client.Modules.TouchThumbstick)
+
 -- Player
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
@@ -86,7 +89,6 @@ local touchStartedOnPreview = false
 local touchStartPosition = nil
 local MOBILE_TAP_THRESHOLD = 10
 local thumbstickTouches = {} -- Touches that started in thumbstick area
-local THUMBSTICK_SIZE = 200 -- Size of thumbstick detection area
 
 -- DistanceFade effect IDs
 local BUILDING_FADE_ID = "BuildingArea"
@@ -1269,10 +1271,9 @@ local function isPlayerMoving(): boolean
 	return next(thumbstickTouches) ~= nil
 end
 
--- Check if a position is in the thumbstick area (bottom-left)
+-- Check if a position is in the thumbstick area (the real movement thumbstick frame)
 local function isInThumbstickArea(position: Vector3): boolean
-	local screenSize = Workspace.CurrentCamera.ViewportSize
-	return position.X <= THUMBSTICK_SIZE and position.Y >= (screenSize.Y - THUMBSTICK_SIZE)
+	return TouchThumbstick.IsInArea(position)
 end
 
 -- Handle input began

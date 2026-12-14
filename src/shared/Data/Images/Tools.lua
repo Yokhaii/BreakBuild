@@ -1,5 +1,6 @@
 return {
 	Hammer = "135776303088045",
+	DevPickaxe = "90733863515779",
 	WoodenPickaxe = "125908060789953",
 	StonePickaxe = "131705639294992",
 	IronPickaxe = "81326905234214",
