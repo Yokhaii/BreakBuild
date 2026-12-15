@@ -14,7 +14,7 @@ and persisted.
 The inventory system manages:
 - Item definitions (types, properties, models)
 - Storage (7 hotbar slots + 21 backpack slots = 28 total)
-- Stacking (stackable items combine, tools don't stack)
+- Stacking (stackable items combine; tools with durability only while at full durability)
 - Equipping (hold items in hand with welded models)
 - Dropping (toss items in the world, anyone walking over them picks them up)
 - Persistence (ProfileService saves/loads)
@@ -68,7 +68,7 @@ SHARED:
   src/shared/Data/Items/Seeds.lua      -- Seed items (planted on the CropField)
   src/shared/Data/Items/Crops.lua      -- Crop items (harvested from the CropField)
   src/shared/Data/Items/MobDrops.lua   -- Mob drop items (given when a mob is killed)
-  src/shared/Data/Items/Food.lua       -- Food items (mob meat cooked in the Furnace)
+  src/shared/Data/Items/Food.lua       -- Food items (cooked / baked / cut, and their Golden versions)
   src/shared/Utils/ItemCategorization.lua -- Hotbar vs backpack routing
   src/shared/Config/DroppedItemConfig.lua -- Drop/pickup/hover tuning
 
@@ -99,8 +99,8 @@ BLOCK-SPECIFIC:
 TOOL-SPECIFIC (Breaking Tools):
   {
     type = "Tool",
-    stackable = false,
-    maxStack = 1,
+    stackable = true,              -- Tools with maxDurability: stack only at full durability
+    maxStack = 16,                 --  (others, e.g. Hammer / buckets: stackable false, maxStack 1)
     isBreakingTool = true,
     breakSpeed = 1.0,              -- Multiplier (higher = faster)
     toolTier = "Wood",             -- Hand/Wood/Stone/Iron/Gold/Diamond
@@ -196,8 +196,15 @@ CROPS (type "Crop", backpack like ores):
 MOB DROPS (type "MobDrop", backpack like ores, see MobData drops):
   Steak | CowSkin (Cow) | Wool | SheepMeat (Sheep) | Feather | RawChicken (Chicken)
 
-FOOD (type "Food", backpack, cooked in the Furnace):
-  CookedSteak (Steak) | CookedMutton (SheepMeat) | CookedChicken (RawChicken)
+FOOD (type "Food", backpack, no use yet: sold in the shop, see ShopData):
+  CookedSteak (Steak) | CookedMutton (SheepMeat) | CookedChicken (RawChicken)  (Furnace)
+  Bread (3 Wheat, Furnace) | MelonSlice (1 Melon -> 4, backpack). Carrot (a Crop) counts as food.
+  Golden<Food>: any food + 1 GoldIngot in a Tier 2 Furnace, sells for twice the food:
+  GoldenBread | GoldenMelonSlice | GoldenCarrot | GoldenCookedSteak | GoldenCookedMutton |
+  GoldenCookedChicken. Models: the food's Tool cloned, parts recolored in 3 gold shades
+  (dark 184,124,16 / mid 222,160,28 / light 252,205,62, from the GoldIngot).
+  3DModel/food.blend: Bread, MelonSlice and the golden copies (icon renders; golden icons
+  rendered with the Standard view transform, the others AgX like the existing icons).
 
 BLUEPRINTS:
   WorkbenchBlueprint | FurnaceBlueprint | StoneCutterBlueprint | ... | WindMillBlueprint
@@ -232,12 +239,21 @@ compatibility. Hotbar uses numeric keys [1] to [7].
 
 TOOL DURABILITY:
   Tools with maxDurability carry item.durability (remaining uses).
-  - AddItem gives each such tool its own slot (quantity 1, full durability
-    unless a durability argument is passed, e.g. when withdrawn from a chest)
+  - They STACK ONLY AT FULL DURABILITY (stackable, maxStack 16): several can be
+    crafted in one batch and collected as one stack. ItemData.IsWorn(itemName,
+    durability) / ItemData.CanStackOnto(item, itemName) are the shared checks
+    (AddItem, CanAddItem, ChestService, ShopService).
+  - AddItem with a worn durability (dropped / chest tool) gives each tool its own
+    slot (quantity 1); full ones merge into a full stack of the same tool
+  - Using a tool from a full stack (WearEquippedTool): the used one stays in hand
+    (quantity 1, now worn), the others move to another slot via AddItem, or are
+    dropped in front of the player when the inventory is full. With no ground
+    either, they stay under the worn one (broken one by one, the next starts full)
   - BreakingService calls InventoryService:WearEquippedTool(player) on every
     completed break, CombatService on every hit landed on a mob (swords);
     at 0 the tool is unequipped, removed, and ToolBroken fires
-  - Chests store each tool as its own entry with its durability
+  - Chests store each WORN tool as its own entry with its durability; full tools
+    stack like any item (entry without durability)
   - Tools saved before durability existed are filled to full on load
   - DurabilityBar (Roact/Components/Global) shows it on hotbar/backpack/chest
     slots once the tool has been used

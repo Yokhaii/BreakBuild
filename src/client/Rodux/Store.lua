@@ -20,6 +20,7 @@ local ObjectiveReducer = require(Reducers.ObjectiveReducer)
 local DropPromptReducer = require(Reducers.DropPromptReducer)
 local BreakingStreakReducer = require(Reducers.BreakingStreakReducer)
 local DevMobReducer = require(Reducers.DevMobReducer)
+local SoundReducer = require(Reducers.SoundReducer)
 
 -- Modules
 local Rodux = require(ReplicatedStorage.Packages.Rodux)
@@ -42,6 +43,7 @@ local StoreReducer = Rodux.combineReducers({
 	DropPromptReducer = DropPromptReducer,
 	BreakingStreakReducer = BreakingStreakReducer,
 	DevMobReducer = DevMobReducer,
+	SoundReducer = SoundReducer,
 })
 
 local Store = Rodux.Store.new(StoreReducer, nil, {

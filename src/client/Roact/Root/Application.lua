@@ -25,6 +25,7 @@ local BiomeTransition = require(Applications.BiomeTransition)
 local TutorialApplication = require(Applications.Tutorial)
 local ObjectivesApplication = require(Applications.Objectives)
 local MobSpawnerApplication = require(Applications.MobSpawner)
+local SettingsApplication = require(Applications.Settings)
 local DropAmountPrompt = require(StarterPlayer.StarterPlayerScripts.Client.Roact.Components.Global.DropAmountPrompt)
 
 local function Root(props, hooks)
@@ -49,6 +50,7 @@ local function GameFrame()
 			Backpack = Roact.createElement(BackpackApplication),
 			Objectives = Roact.createElement(ObjectivesApplication),
 			MobSpawner = Roact.createElement(MobSpawnerApplication),
+			Settings = Roact.createElement(SettingsApplication),
 			DropAmountPrompt = Roact.createElement(DropAmountPrompt),
 		}),
 		TutorialScreenGui = Roact.createElement("ScreenGui", {

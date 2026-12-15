@@ -197,11 +197,14 @@ FURNACE (stationType = "Furnace"):
   IronHalfBlock (10s): 4 IronIngot → 1 IronHalfBlock (no fuel, 2x2x2 building block)
   Cooking (6s, Tier 1 fuel x1): Steak → CookedSteak | SheepMeat → CookedMutton |
                      RawChicken → CookedChicken
+  Bread (6s, Tier 1 fuel x1): 3 Wheat → 1 Bread
   --- Tier 2 (Anvil & Lava Pool touching the Furnace, requiredTier = 2) ---
   SteelIngot (5min): 2 IronIngot + 1 Coal (carbon) + Tier 2 fuel x4 → 1 SteelIngot
   GoldIngot (15s):   4 RawGold + Tier 2 fuel x4 → 1 GoldIngot
   GlassHalfBlock (10s): 4 Sand → 1 GlassHalfBlock (no fuel, 2x2x2 building block)
   SteelHalfBlock (20s): 4 SteelIngot → 1 SteelHalfBlock (no fuel, 2x2x2 building block)
+  Gold coating (8s, Tier 1 fuel x1): 1 food + 1 GoldIngot → Golden<Food>, for every food:
+                     Bread | MelonSlice | Carrot | CookedSteak | CookedMutton | CookedChicken
   --- Tier 3 (Welding Station touching the Furnace, requiredTier = 3) ---
   Diamond (60s):      4 RawDiamond + Tier 2 fuel x4 → 1 Diamond (electric, 10% charge each)
   DiamondHalfBlock (20s): 4 Diamond → 1 DiamondHalfBlock (electric, 10% charge each, no fuel, 2x2x2 block)
@@ -221,6 +224,7 @@ INVENTORY (stationType = "Inventory", crafted from the backpack):
   Also listed and crafted at the Workbench (Recipes.CanCraftAt / GetRecipesUsableAt,
   CRAFTS_INVENTORY_RECIPES), after the Workbench recipes, and instant there too.
   Stick (2s):        2 SprucePlank → 1 Stick (every tool needs 2)
+  MelonSlice (2s):   1 Melon → 4 MelonSlice
 
 ================================================================================
 5. SESSION MANAGEMENT

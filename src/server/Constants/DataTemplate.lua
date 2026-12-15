@@ -116,6 +116,16 @@ return {
 		TutorialSkipped = false,
 	},
 
+	-- Settings menu (see AudioService)
+	Settings = {
+		Sound = {
+			-- Volume per sound module category, 0-100
+			Volumes = { MUSIC = 50, UI = 50, MISC = 50 },
+			-- Music turned off from the Settings music player
+			MusicMuted = false,
+		},
+	},
+
 	-- Chest System
 	Chest = {
 		-- Items persisted across all chest placements: array of { id, itemName, quantity }

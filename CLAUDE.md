@@ -8,6 +8,7 @@
 @.claude/inventory-items-instructions.md
 @.claude/mob-system-instructions.md
 @.claude/objective-system-instructions.md
+@.claude/sound-system-instructions.md
 @.claude/tree-system-instructions.md
 @.claude/tutorial-system-instructions.md
 @.claude/ui-system-instructions.md

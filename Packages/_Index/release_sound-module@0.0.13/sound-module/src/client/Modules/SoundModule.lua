@@ -26,7 +26,7 @@ SoundModule.Type = {
 	AMBIENT = "Ambient", -- Environmental sounds
 }
 
-function SoundModule.new(soundId, soundData, parent)
+function SoundModule.new(soundId, soundData, parent, templateSound)
 	local self = setmetatable({}, SoundModule)
 	self.soundId = soundId
 	self.sound = nil
@@ -34,6 +34,7 @@ function SoundModule.new(soundId, soundData, parent)
 	self.isLoaded = false
 	self.isPlaying = false
 	self.soundData = soundData
+	self.templateSound = templateSound
 	-- Sound properties from soundData
 	self.volume = soundData.Volume or 1
 	self.pitch = soundData.Pitch or 1
@@ -60,29 +61,33 @@ function SoundModule:preload()
 		return
 	end
 
-	self.sound = Instance.new("Sound")
-	self.sound.SoundId = self.soundId
-	self.sound.Volume = self.volume
-	self.sound.Pitch = self.pitch
-	self.sound.Looped = self.loop
+	if self.templateSound then
+		self.sound = self.templateSound:Clone()
+		self.sound.Volume = self.volume
+		self.sound.Pitch = self.pitch
+		self.sound.Looped = self.loop
+	else
+		self.sound = Instance.new("Sound")
+		self.sound.SoundId = self.soundId
+		self.sound.Volume = self.volume
+		self.sound.Pitch = self.pitch
+		self.sound.Looped = self.loop
 
-	-- Configure sound based on type
-	if self.soundType == SoundModule.Type.EFFECT_2D or self.soundType == SoundModule.Type.MUSIC then
-		-- Non-positional sounds
-		self.sound.RollOffMode = Enum.RollOffMode.Linear
-		self.sound.EmitterSize = 0
-	elseif self.soundType == SoundModule.Type.EFFECT_3D then
-		-- 3D positional sounds
-		self.sound.RollOffMode = Enum.RollOffMode.Linear
-		self.sound.EmitterSize = 10
-		self.sound.RollOffMinDistance = 5
-		self.sound.RollOffMaxDistance = 150
-	elseif self.soundType == SoundModule.Type.AMBIENT then
-		-- Ambient sounds with gentle falloff
-		self.sound.RollOffMode = Enum.RollOffMode.Linear
-		self.sound.EmitterSize = 50
-		self.sound.RollOffMinDistance = 20
-		self.sound.RollOffMaxDistance = 1000
+		-- Configure sound based on type
+		if self.soundType == SoundModule.Type.EFFECT_2D or self.soundType == SoundModule.Type.MUSIC then
+			self.sound.RollOffMode = Enum.RollOffMode.Linear
+			self.sound.EmitterSize = 0
+		elseif self.soundType == SoundModule.Type.EFFECT_3D then
+			self.sound.RollOffMode = Enum.RollOffMode.Linear
+			self.sound.EmitterSize = self.soundData.EmitterSize or 10
+			self.sound.RollOffMinDistance = self.soundData.RollOffMinDistance or 5
+			self.sound.RollOffMaxDistance = self.soundData.RollOffMaxDistance or 150
+		elseif self.soundType == SoundModule.Type.AMBIENT then
+			self.sound.RollOffMode = Enum.RollOffMode.Linear
+			self.sound.EmitterSize = self.soundData.EmitterSize or 50
+			self.sound.RollOffMinDistance = self.soundData.RollOffMinDistance or 20
+			self.sound.RollOffMaxDistance = self.soundData.RollOffMaxDistance or 1000
+		end
 	end
 
 	self.sound.Parent = self.parent
@@ -96,28 +101,37 @@ function SoundModule:preload()
 end
 
 function SoundModule:createChildSound()
-	local childSound = Instance.new("Sound")
-	childSound.SoundId = self.soundId
-	childSound.Volume = self.volume
-	childSound.Pitch = self.pitch
-	childSound.Looped = self.loop
-	childSound.Parent = self.parent
+	local childSound
+	if self.templateSound then
+		childSound = self.templateSound:Clone()
+		childSound.Volume = self.volume
+		childSound.Pitch = self.pitch
+		childSound.Looped = self.loop
+	else
+		childSound = Instance.new("Sound")
+		childSound.SoundId = self.soundId
+		childSound.Volume = self.volume
+		childSound.Pitch = self.pitch
+		childSound.Looped = self.loop
 
-	-- Configure child sound based on parent's type
-	if self.soundType == SoundModule.Type.EFFECT_2D or self.soundType == SoundModule.Type.MUSIC then
-		childSound.RollOffMode = Enum.RollOffMode.Linear
-		childSound.EmitterSize = 0
-	elseif self.soundType == SoundModule.Type.EFFECT_3D then
-		childSound.RollOffMode = Enum.RollOffMode.Linear
-		childSound.EmitterSize = 10
-		childSound.RollOffMinDistance = 5
-		childSound.RollOffMaxDistance = 150
-	elseif self.soundType == SoundModule.Type.AMBIENT then
-		childSound.RollOffMode = Enum.RollOffMode.Linear
-		childSound.EmitterSize = 50
-		childSound.RollOffMinDistance = 20
-		childSound.RollOffMaxDistance = 1000
+		-- Configure child sound based on parent's type
+		if self.soundType == SoundModule.Type.EFFECT_2D or self.soundType == SoundModule.Type.MUSIC then
+			childSound.RollOffMode = Enum.RollOffMode.Linear
+			childSound.EmitterSize = 0
+		elseif self.soundType == SoundModule.Type.EFFECT_3D then
+			childSound.RollOffMode = Enum.RollOffMode.Linear
+			childSound.EmitterSize = self.soundData.EmitterSize or 10
+			childSound.RollOffMinDistance = self.soundData.RollOffMinDistance or 5
+			childSound.RollOffMaxDistance = self.soundData.RollOffMaxDistance or 150
+		elseif self.soundType == SoundModule.Type.AMBIENT then
+			childSound.RollOffMode = Enum.RollOffMode.Linear
+			childSound.EmitterSize = self.soundData.EmitterSize or 50
+			childSound.RollOffMinDistance = self.soundData.RollOffMinDistance or 20
+			childSound.RollOffMaxDistance = self.soundData.RollOffMaxDistance or 1000
+		end
 	end
+
+	childSound.Parent = self.parent
 
 	-- Add to child sounds table
 	table.insert(self.childSounds, childSound)

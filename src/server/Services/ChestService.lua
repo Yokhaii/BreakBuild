@@ -6,6 +6,8 @@
 
 local Knit = require(game:GetService("ReplicatedStorage").Packages.Knit)
 
+local ItemData = require(game:GetService("ReplicatedStorage").Shared.Data.Items)
+
 local DataService
 local InventoryService
 local BlueprintService
@@ -37,7 +39,7 @@ local function getChestInstance(player: Player, blueprintId: string)
 	return blueprints[blueprintId]
 end
 
--- Tools with durability get their own entry so their durability is kept
+-- Worn tools get their own entry so their durability is kept (full ones stack, durability nil)
 local function addItem(chestData, itemName: string, quantity: number, itemId: string, durability: number?)
 	if durability then
 		table.insert(chestData.Items, { id = itemId, itemName = itemName, quantity = 1, durability = durability })
@@ -152,7 +154,7 @@ function ChestService:DepositItem(player: Player, itemId: string, quantity: numb
 	end
 
 	local itemName = foundItem.itemName
-	local durability = foundItem.durability
+	local durability = ItemData.IsWorn(foundItem.itemName, foundItem.durability) and foundItem.durability or nil
 
 	local removed = InventoryService:RemoveItem(player, itemId, quantity)
 	if not removed then

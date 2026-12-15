@@ -20,6 +20,7 @@ local RoduxHooks = require(ReplicatedStorage.Packages.Roduxhooks)
 local Store = require(StarterPlayer.StarterPlayerScripts.Client.Rodux.Store)
 local Preloader = require(ReplicatedStorage.Packages.Preloader)
 require(ReplicatedStorage.Packages.Animation)
+require(ReplicatedStorage.Packages.Sound)
 
 local UserInputService = game:GetService("UserInputService")
 

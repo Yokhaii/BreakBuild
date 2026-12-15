@@ -153,7 +153,7 @@ KNOCKBACK (MobMover:Knockback): for KnockbackDuration (0.3s) the plane velocity 
   is full the rest is tossed in front of them (DroppedItemService:DropItem).
   Uses: every drop is in the shop (ShopData, "Drops" tab, buy and sell like any item;
   their entries set an explicit sellPrice instead of buy / 10).
-  The meats cook in the Furnace (6s, 1 tier-1 fuel) into Food items, worth twice as much:
+  The meats cook in the Furnace (6s, 1 tier-1 fuel) into Food items, worth 4x as much:
     Steak -> CookedSteak | SheepMeat -> CookedMutton | RawChicken -> CookedChicken
   The dev panel "Hit nearest" also counts as a player kill (gives drops).
 

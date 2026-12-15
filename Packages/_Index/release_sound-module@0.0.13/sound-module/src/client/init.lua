@@ -31,6 +31,11 @@ local player = Players.LocalPlayer
 local SoundCtrl = Knit.CreateController({
 	Name = "SoundCtrl",
 	Sounds = {},
+	InstanceConnections = {},
+	SoundTemplates = {},
+	SoundInstancesFolder = nil,
+	_instanceIds = setmetatable({}, { __mode = "k" }),
+	_nextInstanceId = 0,
 	Categories = {
 		UI = "UI",
 		MISC = "Misc",
@@ -160,6 +165,19 @@ function SoundCtrl:DetermineDefaultParent(category)
 	end
 end
 
+function SoundCtrl:GetInstanceId(instance)
+	if not instance then
+		return "noParent"
+	end
+	local id = self._instanceIds[instance]
+	if not id then
+		self._nextInstanceId += 1
+		id = tostring(self._nextInstanceId)
+		self._instanceIds[instance] = id
+	end
+	return id
+end
+
 function SoundCtrl:FindPreloadedSound(soundName)
 	-- First check if it's a UI or Music sound
 	if string.match(soundName, "^UI_") then
@@ -180,6 +198,47 @@ function SoundCtrl:FindPreloadedSound(soundName)
 	return nil
 end
 
+function SoundCtrl:SetupInstanceDestroyConnection(instance)
+	if typeof(instance) ~= "Instance" then
+		return
+	end
+
+	if self.InstanceConnections[instance] then
+		return
+	end
+
+	self.InstanceConnections[instance] = instance.Destroying:Connect(function()
+		self:CleanupInstanceSounds(instance)
+		self.InstanceConnections[instance]:Disconnect()
+		self.InstanceConnections[instance] = nil
+	end)
+end
+
+function SoundCtrl:CleanupInstanceSounds(instance)
+	if typeof(instance) ~= "Instance" then
+		return
+	end
+
+	local instanceId = self._instanceIds[instance]
+	if not instanceId then
+		return
+	end
+
+	local suffix = "_" .. instanceId
+	local keysToRemove = {}
+
+	for key, sound in pairs(self.Sounds) do
+		if key:sub(-#suffix) == suffix then
+			sound:destroy()
+			table.insert(keysToRemove, key)
+		end
+	end
+
+	for _, key in ipairs(keysToRemove) do
+		self.Sounds[key] = nil
+	end
+end
+
 function SoundCtrl:GetOrCreateSound(soundName, parent)
 	-- First check for preloaded sounds
 	local preloadedSound = self:FindPreloadedSound(soundName)
@@ -188,7 +247,7 @@ function SoundCtrl:GetOrCreateSound(soundName, parent)
 	end
 
 	-- If not preloaded, continue with regular sound creation
-	local key = soundName .. "_" .. (parent and parent:GetFullName() or "noParent")
+	local key = soundName .. "_" .. self:GetInstanceId(parent)
 
 	if self.Sounds[key] then
 		return self.Sounds[key]
@@ -205,10 +264,17 @@ function SoundCtrl:GetOrCreateSound(soundName, parent)
 	local enhancedSoundData = self:EnhanceSoundData(soundData, soundName)
 	parent = parent or self:DetermineDefaultParent(enhancedSoundData.Category)
 
-	local sound = SoundModule.new("rbxassetid://" .. enhancedSoundData.Id, enhancedSoundData, parent)
+	-- Use template if available (Misc/3D sounds)
+	local templateSound = self:GetSoundTemplate(soundName)
+	local sound = SoundModule.new("rbxassetid://" .. enhancedSoundData.Id, enhancedSoundData, parent, templateSound)
 	sound:preload()
 
 	self.Sounds[key] = sound
+
+	if typeof(parent) == "Instance" then
+		self:SetupInstanceDestroyConnection(parent)
+	end
+
 	return sound
 end
 
@@ -241,7 +307,7 @@ end
 -- Replace the StopSound method
 function SoundCtrl:StopSound(soundName, parent)
 	-- Normal sound stopping
-	local key = soundName .. "_" .. (parent and parent:GetFullName() or "noParent")
+	local key = soundName .. "_" .. self:GetInstanceId(parent)
 	local sound = self.Sounds[key]
 	if sound then
 		sound:stop()
@@ -249,7 +315,7 @@ function SoundCtrl:StopSound(soundName, parent)
 end
 
 function SoundCtrl:DestroySound(soundName, parent)
-	local key = soundName .. "_" .. (parent and parent:GetFullName() or "noParent")
+	local key = soundName .. "_" .. self:GetInstanceId(parent)
 	local sound = self.Sounds[key]
 	if sound then
 		sound:destroy()
@@ -334,6 +400,47 @@ function SoundCtrl:ReloadUISounds()
 		end
 	end
 	
+end
+
+function SoundCtrl:CreateSoundTemplates()
+	-- Create SoundInstances folder in ReplicatedStorage
+	local folder = ReplicatedStorage:FindFirstChild("SoundInstances")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "SoundInstances"
+		folder.Parent = ReplicatedStorage
+	end
+	self.SoundInstancesFolder = folder
+
+	local AllSoundData = require(SoundDataFolder)
+
+	for soundName, soundData in pairs(AllSoundData) do
+		local enhancedData = self:EnhanceSoundData(soundData, soundName)
+
+		-- Only create templates for Misc category and 3D sounds
+		if enhancedData.Category == self.Categories.MISC or enhancedData.SoundType == "3D" then
+			local templateSound = Instance.new("Sound")
+			templateSound.Name = soundName
+			templateSound.SoundId = "rbxassetid://" .. enhancedData.Id
+
+			if enhancedData.SoundType == "3D" then
+				templateSound.RollOffMode = Enum.RollOffMode.Linear
+				templateSound.EmitterSize = enhancedData.EmitterSize or 10
+				templateSound.RollOffMinDistance = enhancedData.RollOffMinDistance or 5
+				templateSound.RollOffMaxDistance = enhancedData.RollOffMaxDistance or 150
+			elseif enhancedData.SoundType == "2D" then
+				templateSound.RollOffMode = Enum.RollOffMode.Linear
+				templateSound.EmitterSize = 0
+			end
+
+			templateSound.Parent = folder
+			self.SoundTemplates[soundName] = templateSound
+		end
+	end
+end
+
+function SoundCtrl:GetSoundTemplate(soundName)
+	return self.SoundTemplates[soundName]
 end
 
 function SoundCtrl:PreloadCategorySounds()
@@ -421,6 +528,8 @@ function SoundCtrl:KnitInit()
 end
 
 function SoundCtrl:KnitStart()
+	-- Create sound templates in ReplicatedStorage for Misc/3D sounds
+	self:CreateSoundTemplates()
 	-- Preload UI and Music sounds during start
 	self:PreloadCategorySounds()
 end

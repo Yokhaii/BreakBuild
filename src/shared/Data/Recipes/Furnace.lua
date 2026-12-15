@@ -160,6 +160,120 @@ return {
 		},
 	},
 
+	-- Baking (crops)
+	Bread = {
+		id = "Bread",
+		displayName = "Bread",
+		stationType = "Furnace",
+		craftTime = 6,
+		order = 12,
+		inputs = {
+			{ itemName = "Wheat", quantity = 3 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "Bread", quantity = 1 },
+		},
+	},
+
+	-- Gold coating (Tier 2): any food + 1 Gold Ingot
+	GoldenBread = {
+		id = "GoldenBread",
+		displayName = "Golden Bread",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 13,
+		inputs = {
+			{ itemName = "Bread", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenBread", quantity = 1 },
+		},
+	},
+	GoldenMelonSlice = {
+		id = "GoldenMelonSlice",
+		displayName = "Golden Melon Slice",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 14,
+		inputs = {
+			{ itemName = "MelonSlice", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenMelonSlice", quantity = 1 },
+		},
+	},
+	GoldenCarrot = {
+		id = "GoldenCarrot",
+		displayName = "Golden Carrot",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 15,
+		inputs = {
+			{ itemName = "Carrot", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenCarrot", quantity = 1 },
+		},
+	},
+	GoldenCookedSteak = {
+		id = "GoldenCookedSteak",
+		displayName = "Golden Cooked Steak",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 16,
+		inputs = {
+			{ itemName = "CookedSteak", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenCookedSteak", quantity = 1 },
+		},
+	},
+	GoldenCookedMutton = {
+		id = "GoldenCookedMutton",
+		displayName = "Golden Cooked Mutton",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 17,
+		inputs = {
+			{ itemName = "CookedMutton", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenCookedMutton", quantity = 1 },
+		},
+	},
+	GoldenCookedChicken = {
+		id = "GoldenCookedChicken",
+		displayName = "Golden Cooked Chicken",
+		stationType = "Furnace",
+		requiredTier = 2,
+		craftTime = 8,
+		order = 18,
+		inputs = {
+			{ itemName = "CookedChicken", quantity = 1 },
+			{ itemName = "GoldIngot", quantity = 1 },
+			{ fuelTier = 1, quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "GoldenCookedChicken", quantity = 1 },
+		},
+	},
+
 	-- Tier 3 (Welding Station): diamond and carbon fiber for the diamond tools, uranium.
 	-- needCharge recipes use chargeCost % of the station charge per item (ElectricityConfig)
 	Diamond = {
@@ -170,7 +284,7 @@ return {
 		craftTime = 60,
 		needCharge = true,
 		chargeCost = 10,
-		order = 12,
+		order = 19,
 		inputs = {
 			{ itemName = "RawDiamond", quantity = 4 },
 			{ fuelTier = 2, quantity = 4 },
@@ -187,7 +301,7 @@ return {
 		craftTime = 20,
 		needCharge = true,
 		chargeCost = 10,
-		order = 13,
+		order = 20,
 		inputs = {
 			{ itemName = "Diamond", quantity = 4 },
 		},
@@ -203,7 +317,7 @@ return {
 		craftTime = 90,
 		needCharge = true,
 		chargeCost = 5,
-		order = 14,
+		order = 21,
 		inputs = {
 			{ itemName = "Coal", quantity = 4 },
 		},
@@ -219,7 +333,7 @@ return {
 		craftTime = 60,
 		needCharge = true,
 		chargeCost = 5,
-		order = 15,
+		order = 22,
 		inputs = {
 			{ itemName = "CarbonFiber", quantity = 2 },
 		},
@@ -235,7 +349,7 @@ return {
 		craftTime = 300,
 		needCharge = true,
 		chargeCost = 10,
-		order = 16,
+		order = 23,
 		inputs = {
 			{ itemName = "UraniumOre", quantity = 4 },
 			{ fuelTier = 2, quantity = 4 },

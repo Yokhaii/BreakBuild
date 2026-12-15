@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- Packages
 local Knit = require(ReplicatedStorage.Packages.Knit)
 require(ReplicatedStorage.Packages.Animation)
+require(ReplicatedStorage.Packages.Sound)
 
 -- Services
 for _, file in pairs(script.Services:GetChildren()) do

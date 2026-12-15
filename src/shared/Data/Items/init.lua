@@ -73,6 +73,20 @@ function ItemData.IsValidItem(itemName: string): boolean
 	return ItemData.Items[itemName] ~= nil
 end
 
+-- A tool below its maxDurability: it never stacks (nil durability = full)
+function ItemData.IsWorn(itemName: string, durability: number?): boolean
+	local itemConfig = ItemData.Items[itemName]
+	return itemConfig ~= nil and itemConfig.maxDurability ~= nil
+		and durability ~= nil and durability < itemConfig.maxDurability
+end
+
+-- Whether more of itemName (full durability) can go on this inventory stack
+function ItemData.CanStackOnto(item, itemName: string): boolean
+	local itemConfig = ItemData.Items[itemName]
+	return itemConfig ~= nil and itemConfig.stackable == true
+		and item.itemName == itemName and not ItemData.IsWorn(itemName, item.durability)
+end
+
 -- Get all items of a specific type
 function ItemData.GetItemsByType(itemType: string): {any}
 	local items = {}

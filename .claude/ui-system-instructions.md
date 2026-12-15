@@ -127,9 +127,13 @@ ScreenGui (IgnoreGuiInset, ZIndexBehavior = Global)
     │   ├── ViewButton (first person / normal view toggle, see CameraController)
     │   ├── ObjectivesTracker (main + pinned objectives, see objective doc)
     │   ├── ControlHints (bottom right key hints, see section 9)
-    │   └── RotateButton (touch only, while placing a blueprint; left of the jump button)
+    │   ├── RotateButton (touch only, while placing a blueprint; left of the jump button)
+    │   └── NowPlaying (bottom left music title, see sound-system-instructions.md)
     │
     ├── Objectives (full objective list, CurrentFrame == "Objectives")
+    │
+    ├── Settings (CurrentFrame == "Settings", opened from the TopBarPlus gear icon;
+    │            Sound section first, see sound-system-instructions.md)
     │
     ├── Backpack (visible when BackpackOpen == true)
     │   ├── DarkOverlay (click to close)
@@ -201,7 +205,7 @@ Complete state tree:
 SINGLE STATE: CurrentFrame (string)
   Default: "HUD"
   Possible values: "HUD", "None", "Workbench", "StoneCutter", "Furnace", "LogCutter",
-                   "Blueprint", "Shop", "Chest", "Objectives", "MobSpawner" (dev)
+                   "Blueprint", "Shop", "Chest", "Objectives", "Settings", "MobSpawner" (dev)
 
 ACTION:
   UIActions.setCurrentFrame(frameName)

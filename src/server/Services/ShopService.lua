@@ -128,13 +128,13 @@ function ShopService:BuyItems(player: Player, basket: { [string]: number })
 
 			for slot = 1, HOTBAR_SIZE do
 				local item = inventory.Hotbar[slot]
-				if item and item.itemName == entry.itemName then
+				if item and ItemData.CanStackOnto(item, entry.itemName) then
 					freeInExisting = freeInExisting + (maxStack - item.quantity)
 				end
 			end
 			for slot = 1, BACKPACK_SIZE do
 				local item = inventory.Backpack[tostring(slot)]
-				if item and item.itemName == entry.itemName then
+				if item and ItemData.CanStackOnto(item, entry.itemName) then
 					freeInExisting = freeInExisting + (maxStack - item.quantity)
 				end
 			end

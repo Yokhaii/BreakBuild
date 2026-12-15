@@ -20,6 +20,7 @@ local ViewButton = require(script.Components.ViewButton)
 local ObjectivesTracker = require(script.Components.ObjectivesTracker)
 local ControlHints = require(script.Components.ControlHints)
 local RotateButton = require(script.Components.RotateButton)
+local NowPlaying = require(script.Components.NowPlaying)
 
 -- Component
 local function HUD(_, hooks)
@@ -48,6 +49,7 @@ local function HUD(_, hooks)
 		ObjectivesTracker = Roact.createElement(ObjectivesTracker),
 		ControlHints = Roact.createElement(ControlHints),
 		RotateButton = Roact.createElement(RotateButton),
+		NowPlaying = Roact.createElement(NowPlaying),
 	})
 end
 

@@ -62,10 +62,25 @@ ShopData.Prices = {
 	Feather = { buyPrice = 300, sellPrice = 15 },
 	RawChicken = { buyPrice = 400, sellPrice = 20 },
 
-	-- Food (cooked in the Furnace, worth twice the raw meat)
-	CookedSteak = { buyPrice = 1200, sellPrice = 60 },
-	CookedMutton = { buyPrice = 1000, sellPrice = 50 },
-	CookedChicken = { buyPrice = 800, sellPrice = 40 },
+	-- Crops (sellPrice set like the mob drops, by grow time)
+	Wheat = { buyPrice = 400, sellPrice = 20 },
+	Carrot = { buyPrice = 1000, sellPrice = 50 },
+	Melon = { buyPrice = 2000, sellPrice = 100 },
+
+	-- Food (pricey: cooked meat 4x the raw meat, Bread 2x its 3 Wheat, 4 Melon Slices 2x the Melon)
+	CookedSteak = { buyPrice = 2400, sellPrice = 120 },
+	CookedMutton = { buyPrice = 2000, sellPrice = 100 },
+	CookedChicken = { buyPrice = 1600, sellPrice = 80 },
+	Bread = { buyPrice = 2400, sellPrice = 120 },
+	MelonSlice = { buyPrice = 1000, sellPrice = 50 },
+
+	-- Gold coated food (food + 1 Gold Ingot): twice the food
+	GoldenCookedSteak = { buyPrice = 4800, sellPrice = 240 },
+	GoldenCookedMutton = { buyPrice = 4000, sellPrice = 200 },
+	GoldenCookedChicken = { buyPrice = 3200, sellPrice = 160 },
+	GoldenBread = { buyPrice = 4800, sellPrice = 240 },
+	GoldenMelonSlice = { buyPrice = 2000, sellPrice = 100 },
+	GoldenCarrot = { buyPrice = 2000, sellPrice = 100 },
 }
 
 -- Blueprints and structures (completed or not) are never bought or sold

@@ -121,7 +121,7 @@ local function tryPickup(model: Model, dropped: DroppedItem, now: number)
 			continue
 		end
 
-		if not InventoryService:CanAddItem(player, dropped.itemName, dropped.quantity) then
+		if not InventoryService:CanAddItem(player, dropped.itemName, dropped.quantity, dropped.durability) then
 			continue
 		end
 

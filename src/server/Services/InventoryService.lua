@@ -389,8 +389,9 @@ function InventoryService:AddItem(player: Player, itemName: string, quantity: nu
 	local category = ItemCategorization.getItemCategory(itemConfig)
 	local targetHotbar = category == "hotbar" and inventory.Hotbar or nil
 
-	-- Tools with durability never share a slot: one item per tool, each with its own durability
-	if itemConfig.maxDurability then
+	-- Worn tools never share a slot: one item per tool, each with its own durability.
+	-- Tools at full durability stack like any stackable item.
+	if ItemData.IsWorn(itemName, durability) then
 		local useHotbar = targetHotbar ~= nil
 		if countFreeSlots(inventory, useHotbar) < quantity then
 			warn("Inventory full, cannot add item:", itemName)
@@ -402,7 +403,7 @@ function InventoryService:AddItem(player: Player, itemName: string, quantity: nu
 				id = generateItemId(player),
 				itemName = itemName,
 				quantity = 1,
-				durability = durability or itemConfig.maxDurability,
+				durability = durability,
 			}, useHotbar)
 		end
 
@@ -417,7 +418,7 @@ function InventoryService:AddItem(player: Player, itemName: string, quantity: nu
 	if itemConfig.stackable then
 		if targetHotbar then
 			for slot = 1, HOTBAR_SIZE do
-				if targetHotbar[slot] and targetHotbar[slot].itemName == itemName then
+				if targetHotbar[slot] and ItemData.CanStackOnto(targetHotbar[slot], itemName) then
 					targetHotbar[slot].quantity = targetHotbar[slot].quantity + quantity
 					fireInventoryUpdate(self, player, inventory)
 					if not suppressNotification then
@@ -430,7 +431,7 @@ function InventoryService:AddItem(player: Player, itemName: string, quantity: nu
 
 		for slot = 1, BACKPACK_SIZE do
 			local item = bpGet(inventory.Backpack, slot)
-			if item and item.itemName == itemName then
+			if item and ItemData.CanStackOnto(item, itemName) then
 				item.quantity = item.quantity + quantity
 				fireInventoryUpdate(self, player, inventory)
 				if not suppressNotification then
@@ -446,6 +447,7 @@ function InventoryService:AddItem(player: Player, itemName: string, quantity: nu
 		id = generateItemId(player),
 		itemName = itemName,
 		quantity = quantity,
+		durability = itemConfig.maxDurability,
 	}
 
 	-- Try hotbar first
@@ -825,14 +827,28 @@ function InventoryService:WearEquippedTool(player: Player)
 	local itemConfig = ItemData.GetItem(item.itemName)
 	if not itemConfig or not itemConfig.maxDurability then return end
 
+	local wasFull = not ItemData.IsWorn(item.itemName, item.durability)
 	item.durability = (item.durability or itemConfig.maxDurability) - 1
+
+	-- A full stack in hand: the tool being used stays in hand, the others go to another slot
+	-- (or are dropped in front of the player when the inventory is full)
+	if wasFull and item.quantity > 1 and item.durability > 0 then
+		local rest = item.quantity - 1
+		item.quantity = 1
+		local moved = self:CanAddItem(player, item.itemName, rest) and self:AddItem(player, item.itemName, rest, true)
+		if not moved and not DroppedItemService:DropItem(player, item.itemName, rest) then
+			-- No room and no ground: keep them under the worn one (broken one by one below)
+			item.quantity = item.quantity + rest
+		end
+	end
+
 	if item.durability > 0 then
 		fireInventoryUpdate(self, player, inventory)
 		return
 	end
 
 	if item.quantity > 1 then
-		-- Old saves can hold several tools in one slot: break one, the next starts fresh
+		-- Several tools left under a worn one (old saves, or no room to split): break one, the next starts fresh
 		item.quantity = item.quantity - 1
 		item.durability = itemConfig.maxDurability
 	else
@@ -888,8 +904,8 @@ function InventoryService:UnequipItem(player: Player): boolean
 	return true
 end
 
--- Whether AddItem(player, itemName, quantity) would succeed. Never yields (false while data is loading).
-function InventoryService:CanAddItem(player: Player, itemName: string, quantity: number): boolean
+-- Whether AddItem(player, itemName, quantity, _, durability) would succeed. Never yields (false while data is loading).
+function InventoryService:CanAddItem(player: Player, itemName: string, quantity: number, durability: number?): boolean
 	local profile = DataService.Profiles[player]
 	local inventory = profile and profile.Data.Inventory
 	if not inventory then return false end
@@ -899,21 +915,21 @@ function InventoryService:CanAddItem(player: Player, itemName: string, quantity:
 
 	local useHotbar = ItemCategorization.getItemCategory(itemConfig) == "hotbar"
 
-	if itemConfig.maxDurability then
+	if ItemData.IsWorn(itemName, durability) then
 		return countFreeSlots(inventory, useHotbar) >= quantity
 	end
 
 	if itemConfig.stackable then
 		if useHotbar then
 			for slot = 1, HOTBAR_SIZE do
-				if inventory.Hotbar[slot] and inventory.Hotbar[slot].itemName == itemName then
+				if inventory.Hotbar[slot] and ItemData.CanStackOnto(inventory.Hotbar[slot], itemName) then
 					return true
 				end
 			end
 		end
 		for slot = 1, BACKPACK_SIZE do
 			local item = bpGet(inventory.Backpack, slot)
-			if item and item.itemName == itemName then
+			if item and ItemData.CanStackOnto(item, itemName) then
 				return true
 			end
 		end

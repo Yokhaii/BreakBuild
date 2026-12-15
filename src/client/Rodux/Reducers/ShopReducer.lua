@@ -11,10 +11,10 @@ local defaultState = {
 }
 
 local ShopReducer = Rodux.createReducer(defaultState, {
-	openShop = function(_state, action)
+	openShop = function(state, action)
 		return {
 			IsOpen = true,
-			Balance = action.balance or 0,
+			Balance = action.balance or state.Balance,
 			Mode = "Buy",
 			Basket = {},
 			SellPool = {},
@@ -22,10 +22,10 @@ local ShopReducer = Rodux.createReducer(defaultState, {
 		}
 	end,
 
-	closeShop = function()
+	closeShop = function(state)
 		return {
 			IsOpen = false,
-			Balance = 0,
+			Balance = state.Balance,
 			Mode = "Buy",
 			Basket = {},
 			SellPool = {},

@@ -1,5 +1,5 @@
 -- Food.lua
--- Item data for cooked food (mob drops cooked in the Furnace, see Recipes/Furnace)
+-- Item data for food (cooked or baked in the Furnace, cut from crops, gold coated: see Recipes)
 
 local Food = {
 	CookedSteak = {
@@ -31,6 +31,87 @@ local Food = {
 		dropable = true,
 		description = "A golden roasted chicken leg",
 		modelPath = "ReplicatedStorage.Assets.Items.CookedChicken",
+	},
+	Bread = {
+		name = "Bread",
+		displayName = "Bread",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A loaf baked in the Furnace from wheat",
+		modelPath = "ReplicatedStorage.Assets.Items.Bread",
+	},
+	MelonSlice = {
+		name = "MelonSlice",
+		displayName = "Melon Slice",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A juicy slice cut from a melon",
+		modelPath = "ReplicatedStorage.Assets.Items.MelonSlice",
+	},
+	-- Gold coated (food + 1 Gold Ingot in a Tier 2 Furnace), worth twice the food
+	GoldenBread = {
+		name = "GoldenBread",
+		displayName = "Golden Bread",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A loaf of bread coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenBread",
+	},
+	GoldenMelonSlice = {
+		name = "GoldenMelonSlice",
+		displayName = "Golden Melon Slice",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A melon slice coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenMelonSlice",
+	},
+	GoldenCarrot = {
+		name = "GoldenCarrot",
+		displayName = "Golden Carrot",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A carrot coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenCarrot",
+	},
+	GoldenCookedSteak = {
+		name = "GoldenCookedSteak",
+		displayName = "Golden Cooked Steak",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A cooked steak coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenCookedSteak",
+	},
+	GoldenCookedMutton = {
+		name = "GoldenCookedMutton",
+		displayName = "Golden Cooked Mutton",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A roasted leg of mutton coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenCookedMutton",
+	},
+	GoldenCookedChicken = {
+		name = "GoldenCookedChicken",
+		displayName = "Golden Cooked Chicken",
+		type = "Food",
+		stackable = true,
+		maxStack = 64,
+		dropable = true,
+		description = "A roasted chicken leg coated in gold",
+		modelPath = "ReplicatedStorage.Assets.Items.GoldenCookedChicken",
 	},
 }
 

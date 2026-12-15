@@ -51,4 +51,17 @@ return {
 			{ itemName = "Stick", quantity = 1 },
 		},
 	},
+	MelonSlice = {
+		id = "MelonSlice",
+		displayName = "Melon Slice",
+		stationType = "Inventory",
+		craftTime = 2,
+		order = 5,
+		inputs = {
+			{ itemName = "Melon", quantity = 1 },
+		},
+		outputs = {
+			{ itemName = "MelonSlice", quantity = 4 },
+		},
+	},
 }
